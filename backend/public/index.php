@@ -24,7 +24,7 @@ try {
    $main=rtrim((string)Support::env('APP_URL'),'/');if(preg_match('~^https?://[^/]+$~',$main))header("Content-Security-Policy: default-src 'self'; img-src 'self' https: http: data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' ".$main."; form-action 'self'; frame-ancestors 'self'; base-uri 'none'");
    $storeOwner=preg_match('/^[a-z0-9-]+$/',$label)?Store::owner($label):null;
    if($storeOwner===null)throw new HttpError(404,'Tienda no encontrada.');
-   if(preg_match('~^/p/([a-z0-9]+(?:-[a-z0-9]+)*)(?:/lead|/shipping|/stock|/pago/tb-[a-f0-9]{16}|/pagar/tb-[a-f0-9]{16})?$~',$path,$mine)){
+   if(preg_match('~^/p/([a-z0-9]+(?:-[a-z0-9]+)*)(?:/lead|/shipping|/stock|/coupon|/pago/tb-[a-f0-9]{16}|/pagar/tb-[a-f0-9]{16})?$~',$path,$mine)){
     if(!Database::one("SELECT id FROM landing_pages WHERE COALESCE(published_slug,slug)=? AND user_id=? AND status='published'",[$mine[1],$storeOwner]))throw new HttpError(404,'Producto no encontrado.');
    }elseif($path==='/')throw new HttpError(404,'Esta tienda aún no tiene página de inicio.');
   }
@@ -90,7 +90,7 @@ try {
   echo Support::json(['owner'=>$owner,'edit'=>$owner?rtrim((string)Support::env('APP_URL'),'/').'/panel/landings/'.$m[1]:null]);exit;
  }
  if($api){header('Content-Type: application/json; charset=utf-8');echo Support::json(Api::handle($path,$method));exit;}
- if(preg_match('~^/p/([a-z0-9]+(?:-[a-z0-9]+)*)(/lead|/shipping|/stock|/pago/(tb-[a-f0-9]{16})|/pagar/(tb-[a-f0-9]{16}))?$~',$path,$m)){
+ if(preg_match('~^/p/([a-z0-9]+(?:-[a-z0-9]+)*)(/lead|/shipping|/stock|/coupon|/pago/(tb-[a-f0-9]{16})|/pagar/(tb-[a-f0-9]{16}))?$~',$path,$m)){
   // Landings of suspended accounts are offline (pages, lead form and freight quote).
   $r=Database::one("SELECT * FROM landing_pages WHERE COALESCE(published_slug,slug)=? AND status='published' AND user_id IN (SELECT id FROM users WHERE status='active')",[$m[1]]);if(!$r)throw new HttpError(404,'Producto no encontrado.');$r=Landing::published($r);
   if(($m[2]??'')==='/stock'){
@@ -106,6 +106,11 @@ try {
    $o=App\Payments::byReference((string)$r['user_id'],(string)($m[3]?:$m[4]));if(!$o)throw new HttpError(404,'Pago no encontrado.');header('Cache-Control: no-store');header('Referrer-Policy: no-referrer');header('X-Robots-Tag: noindex, nofollow');
    if(!empty($m[3])){header('Content-Type: application/json; charset=utf-8');echo Support::json(App\Payments::status($o,$m[1]));exit;}
    $url=App\Payments::checkout($o,App\Store::landingUrl($m[1],App\Store::subdomainOf((string)$r['user_id'])));header('Location: '.$url,true,303);exit;
+  }
+  if(($m[2]??'')==='/coupon'){
+   // «Aplicar» of the coupon field: tells whether the code applies to this landing. Limited per IP so codes cannot be guessed.
+   if($method!=='POST')throw new HttpError(405,'Método no permitido.');Auth::csrf();Auth::limit('coupon-ip:'.($_SERVER['REMOTE_ADDR']??''),30,3600);
+   header('Content-Type: application/json; charset=utf-8');header('Cache-Control: no-store');echo Support::json(['coupon'=>App\Coupons::preview($r,Api::body())]);exit;
   }
   if(($m[2]??'')==='/shipping'){
    // Buyer-city freight quote with the owner's token, server side only; limited per IP because it calls Dropi.
@@ -136,7 +141,7 @@ try {
  }
  // Public home of the main domain (store subdomains already answered 404 for "/" above).
  if($path==='/'){if(!in_array($method,['GET','HEAD'],true))throw new HttpError(405,'Use GET.');$file=__DIR__.'/app/home.html';if(!is_file($file))throw new HttpError(503,'Compila el frontend con npm run build.');header('Content-Type: text/html; charset=utf-8');header('Cache-Control: public, max-age=300');readfile($file);exit;}
- if(!preg_match('~^/(?:login|registro|verificar-correo|reenviar-verificacion|recuperar-contrasena|restablecer-contrasena|panel(?:/(?:pendientes|catalogo|integraciones|wompi|webhooks|ia|perfil|seguridad|productos(?:/nuevo|/[a-f0-9-]+/(?:ofertas|editar))?|archivos|plantilla|leads|correos|notificaciones|whatsapp(?:/(?:conexion|plantillas|confirmaciones|anuncios|agente|seguimientos|operacion|[a-f0-9-]+))?|pedidos(?:/[a-f0-9-]+)?|admin(?:/(?:planes|globales|ia|auditoria|cuentas/[a-f0-9-]+))?|landings/[a-f0-9-]+))?)?/?$~',$path))throw new HttpError(404,'Página no encontrada.');
+ if(!preg_match('~^/(?:login|registro|verificar-correo|reenviar-verificacion|recuperar-contrasena|restablecer-contrasena|panel(?:/(?:pendientes|cupones|catalogo|integraciones|wompi|webhooks|ia|perfil|seguridad|productos(?:/nuevo|/[a-f0-9-]+/(?:ofertas|editar))?|archivos|plantilla|leads|correos|notificaciones|whatsapp(?:/(?:conexion|plantillas|confirmaciones|anuncios|agente|seguimientos|operacion|[a-f0-9-]+))?|pedidos(?:/[a-f0-9-]+)?|admin(?:/(?:planes|globales|ia|auditoria|cuentas/[a-f0-9-]+))?|landings/[a-f0-9-]+))?)?/?$~',$path))throw new HttpError(404,'Página no encontrada.');
  $file=__DIR__.'/app/index.html';if(!is_file($file))throw new HttpError(503,'Compila el frontend con npm run build.');readfile($file);
 }catch(HttpError $e){http_response_code($e->status);if($api||str_contains($_SERVER['CONTENT_TYPE']??'','application/json')){header('Content-Type: application/json; charset=utf-8');echo json_encode(['error'=>$e->getMessage()]+$e->details,JSON_UNESCAPED_UNICODE);}else tinvanaErrorPage($e->status,$e->getMessage());
 }catch(\PDOException $e){

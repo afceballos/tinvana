@@ -367,6 +367,7 @@ Estado al cerrar las pruebas de pedidos: fixtures eliminados y servicios de prue
 | Demo temporal | [TEMPORARY-DEMO.md](TEMPORARY-DEMO.md) |
 | Pedidos y correcciones | [ORDERS.md](ORDERS.md) |
 | Ofertas y variantes | [PRODUCT-OFFERS.md](PRODUCT-OFFERS.md) |
+| Cupones de descuento | [COUPONS.md](COUPONS.md) |
 | Preparación de órdenes Dropi | [DROPI-ORDERS.md](DROPI-ORDERS.md) |
 | Productos propios (sin Dropi) | [OWN-PRODUCTS.md](OWN-PRODUCTS.md) |
 | Píxeles y medición de la tienda | [STORE-TRACKING.md](STORE-TRACKING.md) |
@@ -1273,6 +1274,35 @@ Hitos anteriores agrupados por funcionalidad; no se asignan fechas precisas que 
   - En el navegador (escritorio y celular): «Pedir» bloqueado hasta completar, máximo por pieza, agotadas, total de $70.000 en el formulario y editor de tamaños.
 - **Limitaciones:** `builder-http` sigue con su falla antigua («duplicate prevention retained»).
 - **Siguiente paso:** desplegar (sin migraciones) y probar con la landing real del kit. Después, la Fase C (chat de IA en el editor).
+
+### 2026-11-19 · Plan de desarrollo actualizado y PDF para dirección
+- **Pedido del usuario:** un PDF actualizado del plan para que la dirección vea qué es viable y qué implica un cambio grande.
+- **Cambio:** solo documentación. [PLAN-DESARROLLO.md](PLAN-DESARROLLO.md) suma «Hecho desde la evaluación», estados actualizados de las fases 2, 4 y 7 y las decisiones del 17 y 18 de noviembre. Nuevo PDF `output/pdf/Tinbana-Plan-Viabilidad-2026-11-19.pdf` (portada, semáforo por fase con tamaño del cambio, cambios grandes explicados, orden recomendado y 5 decisiones para la dirección).
+- **Comprobado:** PDF generado con Chromium y revisado visualmente. No se consultó a terceros; lo externo sigue sin confirmar.
+- **Siguiente paso:** respuestas de la dirección a las 5 decisiones, sobre todo si habrá multi-tienda o multi-país antes del módulo de finanzas.
+
+### 2026-11-25 · Cupones de descuento
+- **Pedido del usuario:** una opción aparte para que el vendedor cree cupones, para toda la tienda o para productos específicos. Decidió:
+  - porcentaje o valor fijo;
+  - campo en el formulario y enlace `?cupon=`;
+  - se suma a paquetes, kits y descuento en línea;
+  - límites de fechas, usos máximos, compra mínima y un uso por cliente.
+- **Cambio:**
+  - Nuevo apartado **Ventas → Cupones** (`/panel/cupones`) para crear, editar, pausar, eliminar y copiar el enlace.
+  - Campo «¿Tienes un cupón de descuento?» en el formulario de la landing.
+  - El servidor aplica el cupón al precio unitario del pedido y registra el uso en la misma transacción, con bloqueo.
+  - Un pedido cancelado libera su uso.
+  - Migraciones: PG 045; MySQL 070 y 071.
+  - Guía: [COUPONS.md](COUPONS.md).
+- **Comprobado (local, MariaDB aislada):**
+  - `coupons` 34 (nueva).
+  - También pasan `quantity-offers` 11, `kit-builder` 17, `wompi-payments` 41, `wompi-whatsapp` 11, `orders` 37, `own-products` 29, `store-tracking` 16, `landing-variants` 40, `dropi-shipping` 20 y `lead-success` 12.
+  - En el navegador:
+    - el enlace `?cupon=navidad10` deja el cupón aplicado: $25.000 baja a $22.500;
+    - un código inválido muestra su error;
+    - la página del panel se ve bien en escritorio y en celular, sin desborde horizontal.
+- **Datos reales:** ninguno. Migraciones aplicadas solo en la base local de pruebas.
+- **Siguiente paso:** subir. En el hosting, el cron `migrate:auto` aplica 070 y 071. Después, probar con un cupón real.
 
 ### Plantilla para la próxima actualización
 

@@ -1,0 +1,52 @@
+/* «Ventas → Cupones» (Coupons.tsx). Panel cards and tokens of the brand (tinvana.css); dark mode follows the tokens. */
+.cp-page{display:grid;gap:16px;max-width:980px}
+.cp-intro{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.cp-intro p{flex:1 1 360px;margin:0}
+.cp-intro .primary,.cp-empty .primary{display:inline-flex;align-items:center;gap:8px}
+.cp-empty{display:grid;justify-items:center;gap:8px;padding:36px 24px;text-align:center}
+.cp-empty h2{margin:4px 0 0;font-size:20px}.cp-empty p{max-width:460px;margin:0 0 8px}
+.cp-empty-icon{display:grid;place-items:center;width:56px;height:56px;border-radius:16px;background:var(--soft);color:var(--brand-accent)}
+.cp-empty-icon .icon{width:28px;height:28px}
+.cp-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;margin:0;padding:0;list-style:none}
+.cp-card{display:flex;flex-direction:column;gap:10px;margin:0;padding:18px;transition:box-shadow .2s,border-color .2s}
+.cp-card:hover{box-shadow:0 10px 30px #54270b12}
+.cp-card.is-editing{grid-column:1/-1;padding:0;border:0;background:none;box-shadow:none}
+.cp-card-main{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.cp-code{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border:1.5px dashed var(--brand-accent);border-radius:10px;background:var(--soft);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:15px;font-weight:800;letter-spacing:.05em;overflow-wrap:anywhere}
+.cp-code .icon{flex:none;width:16px;height:16px;color:var(--brand-accent)}
+.cp-state{flex:none;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700}
+.cp-state.is-on{background:#dcfce7;color:#166534}.cp-state.is-wait{background:#e0f2fe;color:#075985}.cp-state.is-off{background:#f1f0ee;color:#57534e}
+.cp-value{margin:0;font-size:20px;font-weight:800;letter-spacing:-.01em}
+.cp-facts{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.cp-facts li{padding:3px 10px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:12.5px}
+.cp-card-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:6px}
+.cp-card-actions button{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 12px;font-size:13px}
+.cp-card-actions .cp-danger{margin-left:auto;color:#b42318}
+.cp-form{display:grid;gap:14px;padding:22px}
+.cp-form-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.cp-form-head h2{margin:0;font-size:19px}
+.cp-form fieldset{display:grid;gap:16px;margin:0;padding:0;border:0;min-width:0}
+.cp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.cp-grid label,.cp-field{display:grid;gap:6px;align-content:start;font-weight:600;font-size:13px}
+.cp-grid small,.cp-check small{font-weight:400;font-size:12.5px;line-height:1.4}
+.cp-label{font-weight:600}
+.cp-sub{margin:4px 0 0;font-size:15px}.cp-sub .muted{font-weight:400}
+.cp-seg{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--paper);width:max-content;max-width:100%}
+.cp-seg button{min-height:38px;padding:6px 14px;border:0;border-radius:9px;background:none;color:inherit;font:inherit;font-weight:600;cursor:pointer}
+.cp-seg button[aria-checked=true]{background:var(--surface);box-shadow:0 1px 6px #54270b1f;color:var(--brand-accent)}
+.cp-affix{display:flex;align-items:stretch}
+.cp-affix input{flex:1;min-width:0;border-top-right-radius:0;border-bottom-right-radius:0}
+.cp-affix b{display:grid;place-items:center;padding:0 12px;border:1px solid var(--line);border-left:0;border-radius:0 10px 10px 0;background:var(--soft);font-size:13px}
+.cp-products{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;max-height:260px;margin-top:8px;overflow:auto;padding:2px}
+.cp-product{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-weight:500;cursor:pointer}
+.cp-product:has(input:checked){border-color:var(--brand-accent);background:var(--soft)}
+.cp-product input,.cp-check input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--brand-accent)}
+.cp-check{display:flex;align-items:flex-start;gap:12px;cursor:pointer}
+.cp-check span{display:grid;gap:2px}
+.cp-actions{display:flex;justify-content:flex-end}
+@media (max-width:560px){.cp-form{padding:16px}.cp-seg{width:100%}.cp-seg button{flex:1}.cp-actions .primary{width:100%}}
+/* Global labels are columns: checkbox rows go back to a row here. */
+.cp-form label.cp-product,.cp-form label.cp-check{flex-direction:row;align-items:center}
+.cp-form label.cp-check{align-items:flex-start}
+.cp-form .cp-label{font-size:13px}
+.cp-form .cp-check strong{font-size:14px}

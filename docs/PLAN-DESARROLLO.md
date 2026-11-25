@@ -3,9 +3,20 @@
 Documento vivo para revisar, fase por fase, si cada parte es posible y en qué orden hacerla.
 
 - **Origen:** propuesta del equipo del 29 oct 2026 (10 fases). El objetivo es que un dropshipper de contraentrega use un solo panel en lugar de 6 a 10 herramientas (proveedor, WhatsApp, formulario, finanzas, investigación, creativos, logística y anuncios).
-- **Evaluación de viabilidad:** 2026-11-03, contrastada con el código. No incluye consultas a terceros: todo lo que depende de una API externa sigue sin confirmar.
+- **Evaluación de viabilidad:** 2026-11-03, contrastada con el código. Actualizada el 2026-11-19 con lo construido desde entonces. Lo que depende de una API externa sigue sin confirmar, salvo lo que se probó (Wompi y el envío SIN RECAUDO de Dropi).
+- **Versión para dirección:** PDF `output/pdf/Tinbana-Plan-Viabilidad-2026-11-19.pdf`, con el tamaño del cambio de cada fase y las decisiones pendientes.
 - **Leyenda:** 🟢 viable con lo que tenemos · 🟡 viable con trabajo grande o un trámite externo · 🔴 difícil o prematuro.
 - **Uso:** marcar `[x]` solo lo implementado y comprobado. Anotar cada decisión en «Decisiones» con su fecha.
+
+## Hecho desde la evaluación (3 al 19 de noviembre)
+
+- [x] **Pagos en línea con Wompi** (no estaba en el plan): conexión por tienda, pago en la landing, link de pago por WhatsApp, recordatorio, pedido confirmado al pagar y envío a Dropi como SIN RECAUDO (manual o automático). [WOMPI.md](WOMPI.md)
+- [x] **Píxel de Meta y etiquetas de Google** por tienda, con eventos de visita, inicio de compra y compra. [STORE-TRACKING.md](STORE-TRACKING.md) (fase 4)
+- [x] **Ofertas por cantidad en la landing** como paquetes, aplicadas al pedido en el servidor. [PRODUCT-OFFERS.md](PRODUCT-OFFERS.md) (fase 4)
+- [x] **«Arma tu kit»:** el cliente elige el tamaño y las piezas. (fase 4)
+- [x] **Productos propios** con stock y despacho de la tienda. [OWN-PRODUCTS.md](OWN-PRODUCTS.md) (fases 1 y 7)
+- [x] **Visita guiada del panel** y menú ordenado por función.
+- [x] **Cupones de descuento** (2026-11-25, local; falta el hosting): por tienda o por producto, con fechas, usos, compra mínima y uso por cliente. [COUPONS.md](COUPONS.md) (fase 4)
 
 ## Correcciones al supuesto del plan
 
@@ -16,7 +27,7 @@ El plan da por hechas cosas que hoy **no existen** en Tinbana (revisado el 2026-
 - [ ] Bandeja multiagente. Hoy hay un usuario por cuenta.
 - [ ] Campos `store_id` y `currency` en las tablas. Hoy todo se separa por usuario: una cuenta es una tienda.
 - [ ] UTM guardados en el pedido.
-- [ ] Envío de la compra a Meta o TikTok (píxel o API de Conversiones).
+- [ ] Envío de la compra a Meta o TikTok. Hecho el píxel de Meta (navegador) desde el 2026-11-10; falta la API de Conversiones (servidor) y TikTok.
 
 ## Principios técnicos propuestos
 
@@ -33,12 +44,12 @@ El plan da por hechas cosas que hoy **no existen** en Tinbana (revisado el 2026-
 | Fase | Viabilidad | Estado hoy |
 |---|---|---|
 | 1. Proveedores y tiendas | 🟡 | Dropi hecho y atado a sus campos; Shopify no existe |
-| 2. Venta y confirmación por WhatsApp | 🟢 | ~70 % hecho |
+| 2. Venta y confirmación por WhatsApp | 🟢 | ~75 % hecho (sumó link de pago y recordatorio de pago) |
 | 3. Utilidad real | 🟢 | No existe; todo es interno |
-| 4. Formulario con upsells | 🟢 en landings / 🟡 en Shopify | El formulario y las ofertas por cantidad existen en las landings |
+| 4. Formulario con upsells | 🟢 en landings / 🟡 en Shopify | Paquetes por cantidad, «Arma tu kit», píxel y pago en línea hechos; faltan upsell de un clic, duplicados, API de Conversiones y UTM |
 | 5. Investigación de productos | 🟡 | Solo comprando datos a un tercero |
 | 6. Creativos con IA | 🟢 texto / 🟡 imagen / 🔴 video | Ya hay IA para landings |
-| 7. Logística | 🟢 para Dropi / 🟡 para envíos propios | Seguimiento Dropi y avisos al cliente existen |
+| 7. Logística | 🟢 para Dropi / 🟡 para envíos propios | Seguimiento Dropi, avisos al cliente y despacho manual de productos propios |
 | 8.0 Gasto y ROAS real | 🟡 | Requiere la revisión de la app por parte de Meta y TikTok |
 | 8.1 Lanzar anuncios | 🔴 | Permisos avanzados y riesgo de gastar dinero real |
 | 9. Riesgo de devolución | 🟢 reglas / 🔴 modelo de IA | Faltan datos: producción tiene 10 pedidos (copia del 2026-10-30) |
@@ -83,6 +94,7 @@ El plan da por hechas cosas que hoy **no existen** en Tinbana (revisado el 2026-
 - Recordatorios.
 - Avisos de estado del pedido.
 - Paso a asesor humano.
+- Link de pago en línea desde el pedido y desde el chat, y recordatorio de pago (2026-11-17).
 
 Detalle en [WHATSAPP.md](WHATSAPP.md).
 
@@ -127,14 +139,17 @@ Detalle en [WHATSAPP.md](WHATSAPP.md).
 
 **Ya existe en las landings:**
 - Formulario.
-- Ofertas por cantidad.
+- Ofertas por cantidad como paquetes en la landing (2026-11-18).
+- «Arma tu kit» (2026-11-19).
+- Pago en línea con Wompi y descuento por pagar en línea (2026-11-17).
+- Píxel de Meta y etiquetas de Google con el evento de compra (2026-11-10).
 - Validación de dirección y cobertura.
 - Paso directo a la confirmación por WhatsApp.
 
 **Falta:**
 - [ ] Upsell de un clic antes de confirmar.
 - [ ] Bloqueo de pedidos duplicados.
-- [ ] Evento de compra a Meta (API de Conversiones) y a TikTok (Events API), con el mismo ID que el píxel.
+- [ ] Evento de compra a Meta (API de Conversiones) y a TikTok (Events API), con el mismo ID que el píxel. El píxel ya envía el ID que usará la API de Conversiones.
 - [ ] Guardar UTM en el pedido. Es necesario para la fase 8.
 - [ ] Bloque de app en Shopify. Depende de la app de Shopify de la fase 1.
 
@@ -173,7 +188,7 @@ Detalle en [WHATSAPP.md](WHATSAPP.md).
 
 **Objetivo:** ver todos los envíos en un solo lugar y actuar rápido ante novedades.
 
-**Ya existe:** el seguimiento de Dropi y los avisos de estado al cliente por WhatsApp.
+**Ya existe:** el seguimiento de Dropi, los avisos de estado al cliente por WhatsApp y el despacho manual de productos propios (estado, transportadora y guía).
 
 **Falta:**
 - [ ] Tablero de envíos con estados normalizados.
@@ -248,5 +263,9 @@ Orden del plan original, para comparar: 1 → 2 → 3 (primer paso) → 4 → 7 
 
 | Fecha | Decisión | Quién |
 |---|---|---|
+| 2026-11-17 | Pagos con Wompi por tienda, en 5 fases; en línea se cobra producto + envío con pago anticipado | Usuario |
+| 2026-11-18 | Pedidos pagados a Dropi SIN RECAUDO: manual por defecto, automático con interruptor | Usuario |
+| 2026-11-18 | Ofertas por cantidad como tarjetas de paquete; el descuento en línea se suma | Usuario |
+| 2026-11-18 | «Arma tu kit»: precio fijo por tamaño, un kit por pedido, sin stock por pieza | Usuario |
 | — | Pendiente: ¿agregar `store_id` y `currency` ahora? | |
 | — | Pendiente: ¿por qué fase se arranca? | |

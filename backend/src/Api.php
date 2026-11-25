@@ -25,7 +25,7 @@ final class Api {
   if($path==='/api/notifications/settings'){if($method==='GET')return Notifications::view($owner);if($method==='PUT'){Auth::limit('notification-settings:'.$owner,30,600);return Notifications::save($owner,self::body());}}
   // Plan features, enforced for the whole module here; the panel only hides what this would refuse. [pattern, feature, writes only]
   foreach([['~^/api/orders/[^/]+/dropi~','dropi_orders',false],['~^/api/orders~','orders',false],['~^/api/pending~','orders',false],['~^/api/landings/[^/]+/ai$~','ai',false],['~^/api/ai/~','ai',true],
-   ['~^/api/integrations/[^/]+/(products|categories)$~','catalog',false],['~^/api/webhook-settings$~','ghl',true],['~^/api/mail-settings~','mail',true],['~^/api/profile/store$~','store',false],['~^/api/wompi/~','payments',false],['~^/api/store/tracking$~','landings',true],
+   ['~^/api/integrations/[^/]+/(products|categories)$~','catalog',false],['~^/api/webhook-settings$~','ghl',true],['~^/api/mail-settings~','mail',true],['~^/api/profile/store$~','store',false],['~^/api/wompi/~','payments',false],['~^/api/store/tracking$~','landings',true],['~^/api/coupons~','landings',true],
    ['~^/api/landings/[^/]+/(publish)$~','publish',false],['~^/api/landings/~','landings',true],['~^/api/builder-templates$~','landings',true],['~^/api/products/[^/]+/(landing|offers)$~','landings',true]] as [$pattern,$feature,$writes])
    if(preg_match($pattern,$path)&&(!$writes||!in_array($method,['GET','HEAD'],true))){Entitlements::require($owner,$feature);break;}
   if(preg_match('~^/api/products/([^/]+)/offers$~',$path,$m)){
@@ -58,6 +58,9 @@ final class Api {
   if($path==='/api/wompi/account/settings'&&$method==='PUT')return WompiAccount::settings($owner,self::body());
   if($path==='/api/wompi/account/test'&&$method==='POST'){Auth::limit('wompi-test:'.$owner,30,600);return WompiAccount::test($owner);}
   if($path==='/api/wompi/account/test-payment'&&$method==='POST'){Auth::limit('wompi-test-payment:'.$owner,20,600);return WompiAccount::testPayment($owner);}
+  // Coupons (Coupons): the store's discount codes for its landings.
+  if($path==='/api/coupons'){if($method==='GET')return Coupons::listing($owner);if($method==='POST'){Auth::limit('coupons:'.$owner,60,600);return Coupons::save($owner,null,self::body());}}
+  if(preg_match('~^/api/coupons/([^/]+)$~',$path,$m)){if($method==='PUT'){Auth::limit('coupons:'.$owner,60,600);return Coupons::save($owner,$m[1],self::body());}if($method==='DELETE')return Coupons::remove($owner,$m[1]);}
   if($path==='/api/store/tracking'){if($method==='GET')return StoreTracking::view($owner);if($method==='PUT'){Auth::limit('store-tracking:'.$owner,30,600);return StoreTracking::save($owner,self::body());}}
   // Stage 6C: «Pendientes» (read-only list, reviewed marks and the menu counter).
   if($path==='/api/pending'&&$method==='GET')return Pending::view($owner);
