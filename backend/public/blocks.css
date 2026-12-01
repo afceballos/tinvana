@@ -584,3 +584,7 @@ a.selected-product-card:hover .selected-product-link .block-icon{transform:trans
 .purchase-box .stock-note{margin:0 0 14px}
 .order-summary .stock-note{margin-top:4px;font-size:13px}
 [data-stock=out] .vp-stock::before,[data-stock=out] .stock-note::before{background:#b42318;box-shadow:0 0 0 3px #b4231826}
+/* Sold out or no longer offered by Dropi (landing-runtime): banner under the header. */
+.stock-banner{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 10px;padding:12px 16px;background:#fff4e0;border-bottom:1px solid #f3d9a4;color:#7a4b00;font-size:14px;line-height:1.4;text-align:center}
+.stock-banner strong{font-weight:800}
+[data-stock-reason=unavailable] .stock-banner{background:#fdecec;border-color:#f5c2c2;color:#8a1f1f}

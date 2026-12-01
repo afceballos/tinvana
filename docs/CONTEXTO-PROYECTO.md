@@ -1379,6 +1379,42 @@ Hitos anteriores agrupados por funcionalidad; no se asignan fechas precisas que 
   - **Comprobado:** `store-brand` 24, `coupons` 34 y `header.php` 15. Una prueba nueva confirma que una landing con otro color principal sigue mostrando el color de la plantilla.
   - **Limitación:** una landing que antes de este cambio ya tenía un color de encabezado propio, distinto de los valores por defecto antiguos, lo conserva. Para quitárselo hay dos caminos: marcar «Usar el color de la tienda en el encabezado» en su editor, o usar «Aplicar a mis landings».
 
+### 2026-12-01 · Despublicar, eliminar y archivar landings; stock de Dropi al abrir la página
+- **Pedido del usuario:**
+  - Poder eliminar landings creadas por error.
+  - Antes de eliminar, despublicar: la landing pasa a la pestaña de borradores y desde ahí se elimina por completo.
+  - Que la página muestre «sin stock» o «producto no disponible» cuando Dropi ya no tiene stock.
+- **Cambio:**
+  - **Mis productos:**
+    - Botón «Despublicar» (ojo tachado) en las landings publicadas. La landing pasa a «Borradores».
+    - En «Borradores», **«Eliminar landing»** (papelera) cuando no tiene pedidos ni consultas. Se borra del todo, y sus imágenes siguen en «Mis archivos».
+    - Si la landing tiene pedidos o consultas, el botón es **«Archivar»**: la landing pasa a la pestaña «Archivadas», que solo aparece cuando hay alguna, y desde ahí se puede «Restaurar».
+    - Todas las acciones piden confirmación.
+  - **Servidor:**
+    - Rutas nuevas: `DELETE /api/landings/{id}`, `POST /api/landings/{id}/archive` y `POST /api/landings/{id}/restore` (`backend/src/LandingLifecycle.php`).
+    - No se puede eliminar ni archivar una landing publicada. Una landing archivada no se puede publicar sin restaurarla antes.
+    - `GET /api/products` devuelve `landing_archived_at` y `landing_leads`.
+  - **Migraciones:**
+    - PG `046_landing_archive.sql`.
+    - MySQL `072_landing_archive.sql` (`archived_at`).
+  - **Por qué no se elimina una landing con pedidos:** los pedidos y las consultas apuntan a su landing con una clave foránea. Borrarla rompería el historial, los envíos a Dropi y los pagos.
+  - **Stock:**
+    - La landing consulta el stock en cuanto abre, sin esperar a que alguien toque «Comprar». El servidor reutiliza la respuesta de Dropi durante 10 minutos.
+    - Si no hay unidades, aparece la franja «Producto agotado» y los botones pasan a «Agotado».
+    - Si Dropi ya no devuelve el producto, se guarda `unavailable` en el producto y en sus landings. La página sale directamente con «Producto no disponible», el pedido se rechaza con «Este producto ya no está disponible.» y el panel muestra la etiqueta «No disponible».
+    - «Actualizar desde Dropi» también marca el producto como no disponible cuando Dropi no lo encuentra.
+    - Cuando Dropi vuelve a ofrecer el producto, todo se limpia solo.
+  - **Corrección de pruebas antiguas:**
+    - `tests/http.mjs` todavía esperaba que se rechazara un encabezado claro, regla que se quitó en `46c5778`. Ahora comprueba que se acepta y que un color inválido se rechaza.
+    - `tests/landing-stock.mjs` pasa a comprobar la verificación al abrir la página.
+- **Comprobado (local, MariaDB aislada):**
+  - `landing-lifecycle` 21 (nueva), `landing-stock` 31 (7 nuevas), `npm test` 108, `orders` 37, `builder-http` 35 y `store-brand` 24.
+  - También pasan `coupons` 34, `own-products` 29, `landing-variants` 40, `kit-builder` 17, `quantity-offers` 11, `wompi-payments` 41, `lead-success` 12, `dropi-shipping` 20, `media-delete` 28 y `store-tracking` 16.
+  - En el navegador: despublicar desde la tarjeta deja la landing en «Borradores» con la papelera disponible. En celular no hay desborde.
+- **Limitación:** una landing archivada sigue contando en el límite de landings del plan.
+- **Datos reales:** ninguno. La migración 072 se aplicó solo en la base local de pruebas.
+- **Siguiente paso:** subir; el cron `migrate:auto` aplica la 072. Después, probar en el hosting despublicar y eliminar una landing de prueba.
+
 ### Plantilla para la próxima actualización
 
 ```text

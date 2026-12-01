@@ -97,7 +97,7 @@ try {
    // Stock check of the buy button: Dropi at most once per 10 minutes per product; limited per IP. Read-only.
    if($method!=='GET')throw new HttpError(405,'Método no permitido.');Auth::limit('stock-ip:'.($_SERVER['REMOTE_ADDR']??''),120,3600);
    $s=App\LandingStock::check($r);header('Content-Type: application/json; charset=utf-8');header('Cache-Control: no-store');
-   echo Support::json(['available'=>$s['available'],'variants'=>(object)$s['variants'],'message'=>$s['available']?null:App\LandingStock::SOLD_OUT]);exit;
+   echo Support::json(['available'=>$s['available'],'unavailable'=>!empty($s['unavailable']),'variants'=>(object)$s['variants'],'message'=>$s['available']?null:App\LandingStock::message($s)]);exit;
   }
   // Online payment of an order (Payments): status for the return page, and a new signed attempt that sends the buyer to Wompi.
   // The reference is random (tb-<16 hex>) and only reaches the buyer; neither answer carries personal data.

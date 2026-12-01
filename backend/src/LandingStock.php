@@ -13,6 +13,9 @@ final class LandingStock {
  private const TIMEOUT=6;
  private const RETRY=60; // after a Dropi failure, wait a minute before asking again
  public const SOLD_OUT='Este producto no tiene unidades disponibles por ahora.';
+ public const UNAVAILABLE='Este producto ya no está disponible.';
+ /** Message for the buyer: sold out, or no longer offered by Dropi. */
+ public static function message(array $s):string {return !empty($s['unavailable'])?self::UNAVAILABLE:self::SOLD_OUT;}
 
  /**
   * Availability from a product copy. Only an explicit 0 means sold out (unknown stock sells). With variants, the
@@ -20,11 +23,23 @@ final class LandingStock {
   * @return array{available:bool,variants:array<string,bool>}
   */
  public static function availability(array $content,array $snapshot): array {
+  // Dropi stopped offering the product (inactive or removed): nothing can be sold until it comes back.
+  if(!empty($snapshot['unavailable']))return ['available'=>false,'variants'=>[],'unavailable'=>true];
   if(is_array($snapshot['variants']??null)&&$snapshot['variants']){
    $map=[];foreach(LandingVariants::visible($content,$snapshot) as $v)$map[$v['id']]=$v['available'];
-   return ['available'=>in_array(true,$map,true),'variants'=>$map];
+   return ['available'=>in_array(true,$map,true),'variants'=>$map,'unavailable'=>false];
   }
-  return ['available'=>!Product::soldOut($snapshot),'variants'=>[]];
+  return ['available'=>!Product::soldOut($snapshot),'variants'=>[],'unavailable'=>false];
+ }
+ /** Marks the saved product and its landings as no longer offered by Dropi. */
+ public static function unavailable(array $product): void {
+  $m=json_decode((string)$product['mapped_data'],true);if(!is_array($m))$m=[];$m['unavailable']=true;$json=Support::json($m);
+  $db=Database::connection();$own=!$db->inTransaction();if($own)$db->beginTransaction();
+  try{
+   Database::query('UPDATE selected_products SET mapped_data=?::jsonb,stock_checked_at=now(),updated_at=now() WHERE id=?',[$json,$product['id']]);
+   Database::query('UPDATE landing_pages SET product_snapshot=?::jsonb,published_product_snapshot=CASE WHEN published_product_snapshot IS NULL THEN NULL ELSE ?::jsonb END WHERE selected_product_id=? AND user_id=?',[$json,$json,$product['id'],$product['user_id']]);
+   if($own)$db->commit();
+  }catch(\Throwable $e){if($own&&$db->inTransaction())$db->rollBack();throw $e;}
  }
  /** Saves a fresh Dropi copy in the saved product and its landings (draft and, when published, the live one). */
  public static function store(array $product,array $raw,bool $checked=false): array {
@@ -54,8 +69,9 @@ final class LandingStock {
     catch(HttpError $e){
      if($e->status===422&&str_contains($e->getMessage(),'no devolvió ese ID')){
       // Dropi answered and no longer offers the product (inactive or removed): it cannot be sold.
-      Database::query('UPDATE selected_products SET stock_checked_at=now() WHERE id=?',[$p['id']]);
-      return ['available'=>false,'variants'=>[],'source'=>'dropi'];
+      // Saved in the product and its landings, so the page and the panel show it right away (a later check that finds it again clears it).
+      self::unavailable($p);
+      return ['available'=>false,'variants'=>[],'unavailable'=>true,'source'=>'dropi'];
      }
      error_log('Stock check '.$p['id'].': HTTP '.$e->status);$source='saved_fallback';
      Database::query('UPDATE selected_products SET stock_checked_at=? WHERE id=?',[Database::timestamp(gmdate('c',time()-self::TTL+self::RETRY)),$p['id']]);

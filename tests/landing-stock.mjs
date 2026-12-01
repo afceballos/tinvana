@@ -47,12 +47,11 @@ try{
  await buy.click({force:true});await p.locator('.stock-toast.is-visible').waitFor();
  check('a tap shows a short notice and the form does not open',(await p.locator('.stock-toast').innerText()).includes('no tiene unidades disponibles')&&!(await p.locator('#purchase-dialog').evaluate(d=>d.open)));
  await p.screenshot({path:'test-results/stock-sold-out-mobile.png'});
- // Back in stock: the button checks before opening
- mode='in';await orders('stock-expire');await (await html());hits=0;
- await p.goto(base+'/p/'+f.slug);
- check('the page still starts from the saved copy (sold out) until someone checks',await p.locator('[data-buy].is-sold-out').count()>0);
- await orders('stock-expire');s=await stock();
- check('a new check after the reuse window finds the stock again',s.available===true&&hits===1);
+ // Back in stock: the page asks right after loading (2026-12-01), no tap needed
+ mode='in';await orders('stock-expire');hits=0;
+ await p.goto(base+'/p/'+f.slug);await p.waitForFunction(()=>document.body.dataset.stock==='in');
+ check('when the page opens it asks for fresh stock and reactivates without a tap',hits===1&&await p.locator('[data-buy].is-sold-out').count()===0&&await p.locator('.stock-banner').count()===0);
+ s=await stock();check('the server reuses that answer for 10 minutes',s.available===true&&hits===1);
  mode='out';await orders('stock-expire');await stock();await p.goto(base+'/p/'+f.slug);mode='in';await orders('stock-expire');hits=0;
  await p.locator('[data-buy]').first().click({force:true});await p.locator('#purchase-dialog[open]').waitFor();
  check('a sold-out page asks again on tap and reactivates when the stock is back',hits===1&&await p.locator('[data-buy].is-sold-out').count()===0&&!(await p.locator('[data-buy]').first().innerText()).includes('Agotado'));
@@ -68,6 +67,17 @@ try{
  r=await lead();check('and the order is accepted',r.status()===202);
  // Product no longer offered by Dropi
  mode='gone';r=await lead();check('a product Dropi no longer returns cannot be sold',r.status()===409);
+ const gone=await r.json();check('the buyer is told it is no longer available',gone.unavailable===true&&/ya no está disponible/.test(gone.error||gone.message||''));
+ check('the page renders it as unavailable right away',(await html()).includes('data-stock-reason="unavailable"'));
+ check('the stock check says unavailable',(await stock()).unavailable===true);
+ check('the panel marks the product as unavailable',(await(await owner.ctx.get('/api/products')).json()).products.some(x=>x.id===f.product&&x.product.unavailable===true));
+ await p.goto(base+'/p/'+f.slug);await p.locator('.stock-banner').waitFor();
+ check('the page shows the «Producto no disponible» banner and buttons',(await p.locator('.stock-banner').innerText()).includes('no disponible')&&(await p.locator('[data-buy]').first().innerText()).includes('No disponible'));
+ mode='in';await orders('stock-expire');check('when Dropi offers it again it sells again',(await stock()).available===true&&!(await html()).includes('data-stock-reason'));
+ // A product that runs out shows the banner as soon as the page loads (no tap needed)
+ mode='out';await orders('stock-expire');await p.goto(base+'/p/'+f.slug);await p.locator('.stock-banner').waitFor();
+ check('sold out is shown on load with the «Producto agotado» banner',(await p.locator('.stock-banner').innerText()).includes('agotado')&&await p.locator('[data-buy].is-sold-out').count()>0);
+ mode='in';await orders('stock-expire');await stock();
  // Variants: one sold out, then all
  mode='var-in';await owner.ctx.post('/api/products/'+f.product+'/refresh',{headers:owner.H});
  check('a variable product with one size left still sells',(await stock()).available===true||(await orders('stock-expire'),(await stock()).available===true));

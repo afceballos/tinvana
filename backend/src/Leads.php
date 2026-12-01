@@ -30,7 +30,7 @@ final class Leads {
  public static function save(array $landing,array $b,?array $chat=null): array {
   $v=self::validate($b,$chat!==null);$r=Landing::decode($landing);$c=$r['content'];$p=$r['product_snapshot'];
   // Live stock with Dropi before saving (the buyer may have spent minutes on the form); a failure keeps the saved copy.
-  $stock=LandingStock::check($r,true);if(!$stock['available'])throw new HttpError(409,LandingStock::SOLD_OUT,['sold_out'=>true]);
+  $stock=LandingStock::check($r,true);if(!$stock['available'])throw new HttpError(409,LandingStock::message($stock),['sold_out'=>true,'unavailable'=>!empty($stock['unavailable'])]);
   $quantity=filter_var($b['quantity']??1,FILTER_VALIDATE_INT);$max=isset($chat['offer'])?100:($c['commerce']['quantityEnabled']?$c['commerce']['maxQuantity']:1);if($quantity===false||$quantity<1||$quantity>$max)throw new HttpError(422,'Cantidad inválida.');
   // The chosen variant sets the unit price (its own or the landing price); the browser only sends its id.
   $variant=LandingVariants::chosen($c,$p,$b);

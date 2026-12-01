@@ -113,7 +113,7 @@ final class Api {
   if($path==='/api/products/own'&&$method==='POST')return OwnProducts::create($owner,self::body());
   if(preg_match('~^/api/products/([^/]+)/own$~',$path,$m)){if($method==='GET')return ['product'=>OwnProducts::form(OwnProducts::owned($owner,$m[1]))];if($method==='PUT')return OwnProducts::update($owner,$m[1],self::body());}
   if($path==='/api/products'){
-   if($method==='GET'){$rows=Database::all('SELECT p.*,l.id AS landing_id,COALESCE(l.published_slug,l.slug) AS slug,l.status AS publication_status FROM selected_products p LEFT JOIN landing_pages l ON l.selected_product_id=p.id WHERE p.user_id=? ORDER BY p.created_at DESC',[$owner]);$store=Store::subdomainOf($owner);foreach($rows as &$p){$p['product']=json_decode($p['mapped_data'],true);$p['public_url']=$p['publication_status']==='published'?Store::landingUrl((string)$p['slug'],$store):null;unset($p['original_data'],$p['mapped_data']);}return ['products'=>$rows];}
+   if($method==='GET'){$rows=Database::all('SELECT p.*,l.id AS landing_id,COALESCE(l.published_slug,l.slug) AS slug,l.status AS publication_status,l.archived_at AS landing_archived_at,(SELECT count(*) FROM leads x WHERE x.landing_page_id=l.id) AS landing_leads FROM selected_products p LEFT JOIN landing_pages l ON l.selected_product_id=p.id WHERE p.user_id=? ORDER BY p.created_at DESC',[$owner]);$store=Store::subdomainOf($owner);foreach($rows as &$p){$p['product']=json_decode($p['mapped_data'],true);$p['public_url']=$p['publication_status']==='published'?Store::landingUrl((string)$p['slug'],$store):null;unset($p['original_data'],$p['mapped_data']);}return ['products'=>$rows];}
    if($method==='POST'){
     Entitlements::require($owner,'catalog');$b=self::body();$integration=self::owned('integrations',(string)($b['integration_id']??''),$owner);$id=(string)($b['dropi_id']??'');if(!preg_match('/^[1-9][0-9]{0,17}$/',$id))throw new HttpError(422,'ID de producto inválido.');
     $raw=null;foreach($_SESSION['catalog_pages'][$integration['id']]??[] as $page)if($page['at']>time()-900)foreach($page['objects'] as $p)if((string)$p['id']===$id)$raw=$p;
@@ -129,7 +129,7 @@ final class Api {
    if($method==='POST'&&$action==='landing'){$r=Database::one('SELECT * FROM landing_pages WHERE selected_product_id=? AND user_id=?',[$p['id'],$owner]);if(!$r){Entitlements::ensureRoom($owner,'landings');$r=Landing::create($p,$owner);}return ['landing'=>Landing::decode($r)];}
    if($method==='POST'&&$action==='refresh'){
     if(OwnProducts::isOwn($p))throw new HttpError(409,'Este producto es propio: edítalo para cambiar sus datos o su stock.');
-    $integration=self::owned('integrations',$p['integration_id'],$owner);$raw=Dropi::find($integration,(string)$p['dropi_id']);
+    $integration=self::owned('integrations',$p['integration_id'],$owner);try{$raw=Dropi::find($integration,(string)$p['dropi_id']);}catch(HttpError $e){if($e->status===422&&str_contains($e->getMessage(),'no devolvió ese ID')){LandingStock::unavailable($p);return ['ok'=>true,'unavailable'=>true,'message'=>'Dropi ya no ofrece este producto. Sus landings muestran «Producto no disponible» y no reciben pedidos hasta que vuelva.'];}throw $e;}
     // Published landings take the new variants, prices and stock too; the store's content stays as it is.
     LandingStock::store($p,$raw,true);return ['ok'=>true,'message'=>'Datos originales actualizados; contenido comercial conservado.'];
    }
@@ -148,13 +148,16 @@ final class Api {
    else throw new HttpError(405,'Método no permitido.');
    $settings['layouts']=$templates;Database::query('INSERT INTO template_settings(user_id,settings) VALUES(?,?::jsonb) ON CONFLICT(user_id) DO UPDATE SET settings=excluded.settings,updated_at=now()',[$owner,Support::json($settings)]);return ['templates'=>$templates];
   }
-  if(preg_match('~^/api/landings/([^/]+)(?:/(publish|unpublish|preview-link|images|render))?$~',$path,$m)){
+  if(preg_match('~^/api/landings/([^/]+)(?:/(publish|unpublish|preview-link|images|render|archive|restore))?$~',$path,$m)){
    $r=self::owned('landing_pages',$m[1],$owner);$action=$m[2]??'';
    if($method==='POST'&&$action==='images')return ['image'=>Media::upload($r,$owner)];
    if($method==='GET'&&$action==='')return ['landing'=>Store::decorate(Landing::decode($r))];
    if($method==='PUT'&&$action===''){$b=self::body();$c=Landing::content($b['content']??[]);Blocks::ownedProducts($c['blocks'],$owner);$db=Database::connection();$db->beginTransaction();try{Database::query('SELECT id FROM landing_pages WHERE id=? AND user_id=? FOR UPDATE',[$r['id'],$owner]);Media::validateReferences(Blocks::imageUrls($c),$owner,$r['id']);$slug=Landing::slug($b['slug']??'');Landing::checkSlug($slug,$r['id']);Database::query('UPDATE landing_pages SET slug=?,content=?::jsonb,updated_at=now() WHERE id=? AND user_id=?',[$slug,Support::json($c),$r['id'],$owner]);$db->commit();}catch(\Throwable $e){$db->rollBack();throw $e;}return ['landing'=>Store::decorate(Landing::decode(self::owned('landing_pages',$r['id'],$owner)))];}
    if($method==='POST'&&$action==='render'){$b=self::body();$c=Landing::content($b['content']??[]);Blocks::ownedProducts($c['blocks'],$owner);Media::validateReferences(Blocks::imageUrls($c),$owner,$r['id']);$r['content']=$c;$r['slug']=Landing::slug($b['slug']??$r['slug']);$_GET['expires']=time()+900;$_GET['signature']=hash_hmac('sha256',$r['id'].':'.$_GET['expires'],base64_decode(Support::env('TOKEN_ENCRYPTION_KEY'),true));return ['html'=>Landing::render($r,true)];}
-   if($method==='POST'&&$action==='publish'){if($r['status']!=='published')Entitlements::ensureRoom($owner,'published_landings');Landing::publish($r);return ['ok'=>true];}
+   if($method==='DELETE'&&$action==='')return LandingLifecycle::remove($owner,$r['id']);
+   if($method==='POST'&&$action==='archive')return LandingLifecycle::archive($owner,$r['id']);
+   if($method==='POST'&&$action==='restore')return LandingLifecycle::restore($owner,$r['id']);
+   if($method==='POST'&&$action==='publish'){if(!empty($r['archived_at']))throw new HttpError(409,'Restaura la landing desde «Archivadas» antes de publicarla.');if($r['status']!=='published')Entitlements::ensureRoom($owner,'published_landings');Landing::publish($r);return ['ok'=>true];}
    if($method==='POST'&&$action==='unpublish'){Database::query("UPDATE landing_pages SET status='draft',published_at=null,updated_at=now() WHERE id=? AND user_id=?",[$r['id'],$owner]);return ['ok'=>true];}
    if($method==='POST'&&$action==='preview-link'){
     $expires=time()+900;$payload=$r['id'].':'.$expires;$key=base64_decode(Support::env('TOKEN_ENCRYPTION_KEY'),true);if(!$key)throw new \RuntimeException('Falta clave de cifrado.');$signature=hash_hmac('sha256',$payload,$key);return ['url'=>'/preview/'.$r['id'].'?expires='.$expires.'&signature='.$signature,'expires_at'=>gmdate('c',$expires)];
