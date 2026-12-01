@@ -159,6 +159,8 @@ final class Payments {
   $o=Database::one('SELECT * FROM orders WHERE id=?',[$o['id']]);
   Orders::event($o,$late?'payment_after_cancel':'payment_approved',['amount'=>$p['amount']??null,'transaction_id'=>$p['transaction_id'],'method'=>$p['method'],'source'=>$source],null);
   if($late)return false;
+  // Meta Conversions API: the Purchase waiting for this payment is released now (sent by the mail:work cron).
+  MetaCapi::paid($o);
   // Phase 4: paying is the buyer's confirmation (no call, no «1 SÍ»). The confirmation email says the payment arrived;
   // the store hears about the new paid order. Own products take their stock here, as on any confirmation.
   OrderMail::queue($o,'owner_new_order');
@@ -201,7 +203,7 @@ final class Payments {
     $found=self::reconcile($o);
     if($found){if(self::settle($o,$found,'reconcile'))$after[]=(string)$o['id'];$out['paid']++;}
     else{
-     Database::query("UPDATE orders SET payment_status='expired',sale_status='cancelled',version=version+1,updated_at=now() WHERE id=?",[$o['id']]);
+     Database::query("UPDATE orders SET payment_status='expired',sale_status='cancelled',version=version+1,updated_at=now() WHERE id=?",[$o['id']]);MetaCapi::cancelWaiting($o);
      Orders::event(Database::one('SELECT * FROM orders WHERE id=?',[$o['id']]),'payment_expired',['hours'=>self::DUE_HOURS],null);$out['expired']++;
     }
     $db->commit();

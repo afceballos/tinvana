@@ -369,6 +369,7 @@ Estado al cerrar las pruebas de pedidos: fixtures eliminados y servicios de prue
 | Ofertas y variantes | [PRODUCT-OFFERS.md](PRODUCT-OFFERS.md) |
 | Cupones de descuento | [COUPONS.md](COUPONS.md) |
 | Logo y marca de la tienda; deshacer en el editor | Bitácora 2026-12-01 en este documento |
+| API de Conversiones de Meta | [META-CAPI.md](META-CAPI.md) |
 | Preparación de órdenes Dropi | [DROPI-ORDERS.md](DROPI-ORDERS.md) |
 | Productos propios (sin Dropi) | [OWN-PRODUCTS.md](OWN-PRODUCTS.md) |
 | Píxeles y medición de la tienda | [STORE-TRACKING.md](STORE-TRACKING.md) |
@@ -1414,6 +1415,28 @@ Hitos anteriores agrupados por funcionalidad; no se asignan fechas precisas que 
 - **Limitación:** una landing archivada sigue contando en el límite de landings del plan.
 - **Datos reales:** ninguno. La migración 072 se aplicó solo en la base local de pruebas.
 - **Siguiente paso:** subir; el cron `migrate:auto` aplica la 072. Después, probar en el hosting despublicar y eliminar una landing de prueba.
+
+### 2026-12-01 · API de Conversiones de Meta
+- **Pedido del usuario:** poder agregar la API de Conversiones a las landings. Decidió:
+  - contraentrega cuenta al crearse el pedido;
+  - Wompi cuenta cuando el pago se aprueba.
+- **Cambio:**
+  - Sección nueva «API de Conversiones de Meta» en SEO y píxeles, con:
+    - token cifrado, que nunca se devuelve;
+    - código de eventos de prueba;
+    - botón «Enviar evento de prueba»;
+    - contadores y último error.
+  - El servidor encola la compra con el mismo `event_id` que el píxel, así que Meta la deduplica. Los datos del cliente van cifrados con SHA-256 junto con la IP, el navegador, `_fbp` y `_fbc`.
+  - El cron `mail:work` la envía con reintentos. Los datos se borran de la cola cuando Meta la acepta.
+  - Migraciones: PG 047 y MySQL 073 (`meta_events`).
+  - Guía: [META-CAPI.md](META-CAPI.md).
+- **Comprobado (local, MariaDB aislada, Meta y Wompi simulados):**
+  - `meta-capi` 29 (nueva).
+  - También pasan `wompi-payments` 41, `wompi-whatsapp` 11, `orders` 37, `coupons` 34, `store-tracking` 16, `landing-stock` 31, `lead-success` 12, `quantity-offers` 11, `kit-builder` 17, `own-products` 29, `landing-lifecycle` 21 y `store-brand` 24.
+  - La sección se ve bien en el editor.
+- **No comprobado:** el envío a Meta real. Hace falta el token del usuario y revisar «Probar eventos» en Meta.
+- **Datos reales:** ninguno.
+- **Siguiente paso:** subir; el cron `migrate:auto` aplica la 073. Después, conectar el token con el código de prueba, enviar el evento de prueba y hacer un pedido contraentrega de prueba.
 
 ### Plantilla para la próxima actualización
 

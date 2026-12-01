@@ -30,7 +30,8 @@ final class StoreTracking {
  }
 
  public static function save(string $owner,array $body): array {
-  $s=self::validate($body);$value=Support::json($s);
+  // The Conversions API token (MetaCapi) lives in the same row: keep it.
+  $s=self::validate($body);$row=Database::one('SELECT settings FROM store_tracking WHERE user_id=?',[$owner]);$old=$row?json_decode((string)$row['settings'],true):[];$value=Support::json(is_array($old['metaCapi']??null)?$s+['metaCapi'=>$old['metaCapi']]:$s);
   if(Database::one('SELECT user_id FROM store_tracking WHERE user_id=?',[$owner]))Database::query('UPDATE store_tracking SET settings=?::jsonb,updated_at=now() WHERE user_id=?',[$value,$owner]);
   else Database::query('INSERT INTO store_tracking(user_id,settings) VALUES(?,?::jsonb)',[$owner,$value]);
   return ['tracking'=>$s,'message'=>'Píxeles guardados. Se aplican a todas tus landings publicadas.'];

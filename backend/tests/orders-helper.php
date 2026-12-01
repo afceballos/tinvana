@@ -60,3 +60,7 @@ if(($argv[1]??'')==='payment-setup'){
 }
 if(($argv[1]??'')==='payment-due')Database::query("UPDATE orders SET payment_due_at=? WHERE id=? AND user_id=?",[Database::timestamp(gmdate('c',time()-60)),$argv[2],$fixture['owner']]);
 if(($argv[1]??'')==='payment-expire')echo Support::json(App\Payments::expire(20));
+// Meta Conversions API (tests/meta-capi.mjs): run the cron sender, read the queue, make retries due now.
+if(($argv[1]??'')==='meta-work')echo Support::json(App\MetaCapi::work(50));
+if(($argv[1]??'')==='meta-events')echo Support::json(array_map(fn($e)=>['status'=>$e['status'],'event_id'=>$e['event_id'],'attempts'=>(int)$e['attempts'],'last_error'=>$e['last_error'],'payload'=>json_decode((string)$e['payload'],true)],Database::all('SELECT * FROM meta_events WHERE user_id=? ORDER BY created_at',[$fixture['owner']])));
+if(($argv[1]??'')==='meta-due')Database::query("UPDATE meta_events SET next_attempt_at=now() WHERE user_id=? AND status='pending'",[$fixture['owner']]);
