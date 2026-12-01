@@ -1438,6 +1438,26 @@ Hitos anteriores agrupados por funcionalidad; no se asignan fechas precisas que 
 - **Datos reales:** ninguno.
 - **Siguiente paso:** subir; el cron `migrate:auto` aplica la 073. Después, conectar el token con el código de prueba, enviar el evento de prueba y hacer un pedido contraentrega de prueba.
 
+### 2026-12-01 · Píxeles de Meta y Google en una ventana
+- **Pedido del usuario:** pasar toda la configuración de los píxeles de Meta y Google a una ventana emergente, más ordenada, con cada plataforma separada y mejor diseño.
+- **Cambio (`src/StoreTracking.tsx` y `src/store-tracking.css`):**
+  - En «SEO y píxeles» del editor queda solo un resumen: Meta y Google, con lo que tiene activo cada uno y un punto de estado. También está el botón «Configurar píxeles».
+  - La ventana tiene dos pestañas, **Meta** y **Google**. Cada una muestra un contador y avisa si hay cambios sin guardar.
+  - Cada herramienta tiene su tarjeta con ícono, para qué sirve, dónde se encuentra el ID y un estado: Activo, Incompleto, Revisa el formato o Sin configurar. Las tarjetas son:
+    - en Meta: píxel, API de Conversiones y verificación de dominio;
+    - en Google: Analytics 4, Ads con su etiqueta, Tag Manager y Search Console.
+  - **Validación al escribir:** usa los mismos formatos que el servidor y muestra una marca verde o un aviso rojo con el formato esperado. Las etiquetas `<meta>` pegadas enteras se reducen a su código. Mientras haya un error no se puede guardar.
+  - **Guardar y cerrar:** se guardan las dos pestañas a la vez. Cerrar con cambios pide confirmación.
+  - La API de Conversiones conserva su propio guardado dentro de la tarjeta. Muestra sus cifras en recuadros (enviadas, en cola, esperando pago y con error).
+  - No hubo cambios en el servidor.
+- **Comprobado (local, MariaDB aislada, Edge headless):**
+  - Un dato inválido bloquea el guardado.
+  - El píxel de Meta y GA4 se guardan desde sus pestañas (`g-…` pasa a `G-…`), y el resumen los muestra.
+  - En celular (390 px) la ventana no se desborda.
+  - Ninguna prueba automática usaba esa pantalla.
+- **Datos reales:** ninguno.
+- **Siguiente paso:** subir.
+
 ### Plantilla para la próxima actualización
 
 ```text

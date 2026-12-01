@@ -19,7 +19,7 @@
     ]
   },
   "index.html": {
-    "file": "assets/main-jM02cxh3.js",
+    "file": "assets/main-DkWGP5Uy.js",
     "name": "main",
     "src": "index.html",
     "isEntry": true,
@@ -27,7 +27,7 @@
       "_OrigamiScene-BlLvCjC2.js"
     ],
     "css": [
-      "assets/main--7BNZEFi.css"
+      "assets/main-DfMH7WKV.css"
     ]
   },
   "node_modules/three/build/three.module.js": {

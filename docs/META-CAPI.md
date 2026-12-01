@@ -13,7 +13,7 @@ Envía la compra (**Purchase**) también desde el servidor, además del píxel d
 
 ## Configuración (por tienda)
 
-Está en el editor de la landing: **Producto y página → SEO y píxeles → API de Conversiones de Meta**. La configuración aplica a toda la tienda.
+Está en el editor de la landing: **Producto y página → SEO y píxeles → «Configurar píxeles»**. Se abre una ventana con las pestañas **Meta** y **Google**; la tarjeta «API de Conversiones» está en la pestaña Meta (desde el 2026-12-01). La configuración aplica a toda la tienda.
 
 - **Token de acceso.** Se genera en Meta: Administrador de eventos → tu píxel → Configuración → API de Conversiones → «Generar token de acceso».
   - Se guarda cifrado (`Crypto`, contexto `meta-capi:{owner}`) dentro de `store_tracking.settings.metaCapi`.
@@ -93,7 +93,7 @@ Un fallo de Meta nunca afecta el pedido.
 - **Servidor:**
   - `backend/src/MetaCapi.php`.
   - Llamadas en `Leads.php`, `Payments.php`, `Api.php`, `StoreTracking.php` (conserva el token) y `bin/console.php` (`mail:work`).
-- **Panel:** `MetaCapiFields` en `src/StoreTracking.tsx`, con estilos en `src/store-tracking.css`.
+- **Panel:** `MetaCapiCard` dentro de la ventana de píxeles de `src/StoreTracking.tsx`, con estilos en `src/store-tracking.css`.
 - **Pruebas:**
   - `tests/meta-capi.mjs` (29 comprobaciones).
   - Ayudantes `meta-work`, `meta-events` y `meta-due` en `backend/tests/orders-helper.php`.
