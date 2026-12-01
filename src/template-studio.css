@@ -149,3 +149,11 @@
 .ts-page .ts-nav span{background:#ffffff40}
 /* The saved state also stays centered (only the dirty state had the -50% shift). */
 .ts-savebar.is-clean{transform:translateX(-50%)}
+
+/* Header color inside «Colores»: follows the primary color unless the store picks another one. */
+.ts-header-color{display:grid;gap:14px;padding-top:14px;border-top:1px solid var(--stroke)}
+.ts-check{display:flex!important;flex-direction:row;align-items:flex-start;gap:12px;cursor:pointer}
+.ts-check input{flex:none;width:18px;height:18px;margin:2px 0 0;accent-color:var(--orange)}
+.ts-check span{display:grid;gap:2px}.ts-check strong{font-size:14px}.ts-check small{color:var(--muted);font-size:12.5px;line-height:1.45}
+.ts-page .ts-nav.is-light b,:root[data-theme=dark] .ts-page .ts-nav.is-light b{color:#151311}
+.ts-page .ts-nav.is-light span{background:#1e1e1e33}

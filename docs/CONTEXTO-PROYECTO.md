@@ -1348,6 +1348,30 @@ Hitos anteriores agrupados por funcionalidad; no se asignan fechas precisas que 
   - Desde entonces el servidor se levanta siempre con el entorno de pruebas cargado.
 - **Datos reales:** ninguno, salvo esos contadores de intentos.
 - **Siguiente paso:** subir y probar en el hosting: subir el logo, revisar una landing publicada y usar deshacer en el editor.
+- **Actualización:** subido en el commit `ba478ce`.
+
+### 2026-12-01 · El color del encabezado sigue al color principal
+- **Pedido del usuario:**
+  - Que el encabezado tome siempre el color configurado por defecto, es decir, el color principal.
+  - Que su selector esté dentro de la sección «Colores», para tener todo centralizado.
+- **Cambio:**
+  - **Plantilla de marca → Colores:** casilla «Encabezado del color principal», marcada por defecto. Al desmarcarla aparece un selector para elegir otro color. El selector ya no está en la tarjeta «Logo y encabezado».
+  - **Color por defecto:** `brand.headerColor` vacío equivale al color principal.
+  - **Color de cada landing:** si `header.backgroundColor` está vacío, sigue a la tienda. Al renderizar se usa, en este orden:
+    1. el color propio de la landing;
+    2. el color de encabezado de la tienda;
+    3. el color principal de la landing.
+  - **Colores anteriores:** los valores por defecto antiguos (`#06444a` y `#1e1e1e`) se toman como «sigue a la tienda». Las landings existentes pasan solas al color principal, sin usar «Aplicar a mis landings».
+  - **Colores claros:** se quitó la regla de «solo colores oscuros». Si el color es claro (contraste con blanco menor que 4.5:1), el encabezado lleva la clase `is-light` y el menú pasa a texto oscuro (`backend/public/landing-header.css`).
+  - **Editor de cada landing:** casilla «Usar el color de la tienda en el encabezado», marcada por defecto. Al desmarcarla, se elige un color solo para esa landing.
+  - «Aplicar a mis landings» deja el encabezado siguiendo a la tienda.
+- **Comprobado (local, MariaDB aislada):**
+  - `store-brand` 23: entre las comprobaciones nuevas, el color principal por defecto, el texto oscuro con un color claro, el color propio de la landing y el valor por defecto antiguo.
+  - También pasan `coupons` 34, `media-delete` 28 y `lead-success` 12.
+  - `backend/tests/header.php` 15. Se actualizaron sus reglas de color y la ruta del logo por defecto, que estaba desactualizada (`logo-white.png` → `tinvana-light.svg`).
+  - En el navegador: la sección «Colores» muestra la casilla y el selector. La landing publicada muestra el encabezado naranja `#ff6a00` con menú oscuro.
+- **Datos reales:** ninguno.
+- **Siguiente paso:** subir. Revisar en el hosting si el logo de la tienda se ve bien sobre el color principal; si no, desmarcar la casilla y elegir otro color.
 
 ### Plantilla para la próxima actualización
 

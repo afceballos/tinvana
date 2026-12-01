@@ -2,3 +2,11 @@
 @media(max-width:1024px){.landing-desktop-nav{display:none}.landing-menu{display:block;margin-left:auto}.landing-header-inner{gap:12px}.landing-preview-badge{display:none}}
 @media(max-width:600px){.landing-header-inner{min-height:88px;padding:8px 18px}.landing-header-logo{min-height:72px;min-width:72px}.landing-header-logo img{height:72px;max-width:150px}.landing-menu>nav{right:0;max-height:60dvh}}
 @media(prefers-reduced-motion:reduce){html:has(.landing-header),.block-page{scroll-behavior:auto}}
+/* Light header color (e.g. a light primary color): dark menu text so it stays readable. */
+.landing-header.is-light{color:#151311;border-bottom-color:#00000014}
+.landing-header.is-light .landing-desktop-nav a{color:#151311}
+.landing-header.is-light .landing-desktop-nav a:hover,.landing-header.is-light .landing-desktop-nav a[aria-current]{background:#0000000f;color:#151311}
+.landing-header.is-light .landing-menu{color:#151311}
+.landing-header.is-light .landing-menu summary{border-color:#00000033}
+.landing-header.is-light .landing-menu[open] summary{background:#0000000a}
+.landing-header.is-light .landing-preview-badge{color:#151311;border-color:#00000030}

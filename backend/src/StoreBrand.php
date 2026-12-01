@@ -2,19 +2,18 @@
 declare(strict_types=1);
 namespace App;
 /**
- * Store brand from «Plantilla de marca»: logo, brand name and header color.
+ * Store brand from «Plantilla de marca»: logo, brand name and header color ('' = same as the primary color).
  * Stored in template_settings.settings.brand. A landing whose header logo is empty shows the store logo,
  * so changing it here updates every landing that follows the store brand.
  */
 final class StoreBrand {
- public const HEADER='#1e1e1e';
+ public const HEADER='';
  public static function defaults():array {return ['logo'=>'','logoAlt'=>'','headerColor'=>self::HEADER];}
  public static function validate(mixed $v,string $owner):array {
   if(!is_array($v))throw new HttpError(422,'Datos de marca inválidos.');
   $logo=Support::text($v['logo']??'',2000,false);if($logo!==''&&!Support::url($logo))throw new HttpError(422,'El logo requiere una URL HTTP o HTTPS.');
   if($logo!=='')Media::validateReferences([$logo],$owner,'');
-  $color=$v['headerColor']??self::HEADER;if(!is_string($color)||!preg_match('/^#[0-9a-f]{6}$/i',$color))throw new HttpError(422,'Color del encabezado inválido.');
-  if(!LandingHeader::dark($color))throw new HttpError(422,'Elige un fondo oscuro para el encabezado: el menú y el logo van en blanco.');
+  $color=$v['headerColor']??self::HEADER;if(!is_string($color)||($color!==''&&!preg_match('/^#[0-9a-f]{6}$/i',$color)))throw new HttpError(422,'Color del encabezado inválido.');
   return ['logo'=>$logo,'logoAlt'=>Support::text($v['logoAlt']??'',100,false),'headerColor'=>strtolower($color)];
  }
  /** Stored brand; never throws on old or partial data. */
@@ -30,13 +29,14 @@ final class StoreBrand {
  public static function saved(string $owner):bool {
   $row=Database::one('SELECT settings FROM template_settings WHERE user_id=?',[$owner]);$s=$row?json_decode((string)$row['settings'],true):[];return is_array($s['brand']??null);
  }
- /** Header of a new landing: logo empty (follows the store), brand name and header color from the store. */
+ /** Header of a new landing: logo and color empty (both follow the store), brand name from the store. */
  public static function header(string $owner):array {
-  if(!self::saved($owner))return [];$b=self::get($owner);return ['logo'=>'','logoAlt'=>$b['logoAlt']?:'Logo de la tienda','backgroundColor'=>$b['headerColor']];
+  if(!self::saved($owner))return [];$b=self::get($owner);return ['logo'=>'','logoAlt'=>$b['logoAlt']?:'Logo de la tienda','backgroundColor'=>''];
  }
- /** Fills an empty landing logo with the store logo at render time. */
- public static function fill(array $header,string $owner):array {
-  if(($header['logo']??'')!=='')return $header;$b=self::get($owner);if($b['logo']==='')return $header;
+ /** At render time: an empty header color takes the store header color, or else the landing primary color; an empty logo takes the store logo. */
+ public static function fill(array $header,string $owner,string $primary):array {
+  $b=self::get($owner);if(($header['backgroundColor']??'')==='')$header['backgroundColor']=$b['headerColor']?:$primary;
+  if(($header['logo']??'')!==''||$b['logo']==='')return $header;
   $header['logo']=$b['logo'];$alt=(string)($header['logoAlt']??'');if($alt===''||$alt==='ZenZales'||$alt==='Logo de la tienda')$header['logoAlt']=$b['logoAlt']?:'Logo de la tienda';return $header;
  }
  /** The store logo is public while the store has a published landing. */
@@ -55,7 +55,7 @@ final class StoreBrand {
     foreach(['content','published_content'] as $key){
      if($l[$key]===null||$l[$key]==='')continue;$c=json_decode((string)$l[$key],true);if(!is_array($c))continue;
      $c['visual']=array_replace(is_array($c['visual']??null)?$c['visual']:[],['primaryColor'=>$visual['primaryColor'],'backgroundColor'=>$visual['backgroundColor']]);
-     $h=is_array($c['header']??null)?$c['header']:[];$h['logo']='';$h['logoAlt']=$b['logoAlt']?:'Logo de la tienda';$h['backgroundColor']=$b['headerColor'];$c['header']=$h;
+     $h=is_array($c['header']??null)?$c['header']:[];$h['logo']='';$h['logoAlt']=$b['logoAlt']?:'Logo de la tienda';$h['backgroundColor']='';$c['header']=$h;
      if($key==='content'){try{$c=Landing::content($c);}catch(HttpError){$set=[];break;}}
      $set[$key]=$c;
     }

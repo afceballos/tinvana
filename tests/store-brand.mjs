@@ -1,5 +1,5 @@
-// Store brand (2026-11-30): «Plantilla de marca» keeps the store logo, brand name and header color.
-// Landings without their own logo show the store logo; new landings take the header color; «Aplicar a mis landings»
+// Store brand (2026-11-30, header color 2026-12-01): «Plantilla de marca» keeps the store logo, brand name and header color
+// ('' = the primary color). Landings without their own logo or header color follow the store; «Aplicar a mis landings»
 // copies colors, header color and logo to existing landings (draft and published). Isolated local test database only.
 import {readFile,writeFile} from 'node:fs/promises';
 import {execFile} from 'node:child_process';import {promisify} from 'node:util';
@@ -14,13 +14,13 @@ class Client {
 const owner=new Client(),other=new Client(),visitor=new Client();await owner.login(fixture.email);await other.login(fixture.otherEmail);
 
 let r=await owner.request('/api/template-settings');
-check('brand starts empty with the dark default header',r.status===200&&r.data.brand.logo===''&&r.data.brand.headerColor==='#1e1e1e'&&r.data.landings>=1);
+check('brand starts empty, header follows the primary color',r.status===200&&r.data.brand.logo===''&&r.data.brand.headerColor===''&&r.data.landings>=1);
 const visual=r.data.settings;
 const png=await readFile('.tools/upload-test.png');const form=new FormData();form.append('image',new Blob([png],{type:'image/png'}),'logo.png');
 r=await owner.request('/api/media','POST',form);check('logo uploaded to the media library',r.status===200&&/\/media\/[a-f0-9-]{36}\.webp$/.test(r.data.image.url));
 const logo=r.data.image.url,logoPath=new URL(logo).pathname;
 const put=(client,brand,extra={})=>client.request('/api/template-settings','PUT',{...visual,...extra,brand});
-r=await put(owner,{logo,logoAlt:'Casa Prueba',headerColor:'#fafafa'});check('light header color rejected (white menu needs contrast)',r.status===422);
+r=await put(owner,{logo,logoAlt:'Casa Prueba',headerColor:'rojo'});check('invalid header color rejected',r.status===422);
 r=await put(owner,{logo:'javascript:alert(1)',logoAlt:'',headerColor:'#112233'});check('logo must be an http(s) URL',r.status===422);
 r=await put(other,{logo,logoAlt:'Ajena',headerColor:'#112233'});check('another store cannot use this store logo',r.status===422);
 r=await put(owner,{logo,logoAlt:'Casa Prueba',headerColor:'#112233'},{primaryColor:'#0b62c4',backgroundColor:'#f1f7ff'});
@@ -38,7 +38,7 @@ r=await visitor.request(logoPath);check('store logo is public while a landing is
 // Apply to existing landings.
 r=await owner.request('/api/template-settings/apply','POST');check('apply updates existing landings',r.status===200&&r.data.updated>=1);
 landing=(await owner.request('/api/landings/'+fixture.landing)).data.landing;
-check('draft takes colors, header color and follows the store logo',landing.content.visual.primaryColor==='#0b62c4'&&landing.content.visual.backgroundColor==='#f1f7ff'&&landing.content.header.backgroundColor==='#112233'&&landing.content.header.logo==='');
+check('draft takes colors, header color and follows the store logo',landing.content.visual.primaryColor==='#0b62c4'&&landing.content.visual.backgroundColor==='#f1f7ff'&&landing.content.header.backgroundColor===''&&landing.content.header.logo==='');
 html=(await visitor.request('/p/'+fixture.slug)).text;check('published version updated too',html.includes('--header-bg:#112233')&&html.includes(logoPath)&&html.includes('alt="Casa Prueba"'));
 r=await other.request('/api/landings/'+fixture.landing);check('other store cannot see the landing',r.status===404||r.status===403);
 
@@ -49,7 +49,7 @@ r=await owner.request('/api/landings/'+fixture.landing+'/render','POST',{slug:la
 // New landing takes the header color and follows the store logo.
 await writeFile('.tools/test-session.txt',owner.cookie.split('; ').find(c=>c.startsWith('zenzales_session='))?.split('=')[1]||'');await promisify(execFile)('.tools/php/php.exe',['backend/tests/cache.php']);
 const selected=await owner.request('/api/products','POST',{integration_id:fixture.integration,dropi_id:'987654322'});
-if(selected.status===200){const created=await owner.request('/api/products/'+selected.data.id+'/landing','POST',{});check('new landing starts with the store header color and logo',created.status===200&&created.data.landing.content.header.backgroundColor==='#112233'&&created.data.landing.content.header.logo===''&&created.data.landing.content.visual.primaryColor==='#0b62c4');
+if(selected.status===200){const created=await owner.request('/api/products/'+selected.data.id+'/landing','POST',{});check('new landing starts with the store header color and logo',created.status===200&&created.data.landing.content.header.backgroundColor===''&&created.data.landing.content.header.logo===''&&created.data.landing.content.visual.primaryColor==='#0b62c4');
  r=await owner.request('/api/landings/'+created.data.landing.id+'/render','POST',{slug:created.data.landing.slug,content:created.data.landing.content});check('new landing preview shows the store logo',r.data.html.includes(logoPath));}
 else console.log('SKIP new landing (catalog cache not available: '+selected.status+')');
 
@@ -60,4 +60,11 @@ r=await owner.request('/api/media','DELETE',{ids:[logoPath.match(/[a-f0-9-]{36}/
 landing.content.header.logo='';await owner.request('/api/landings/'+fixture.landing,'PUT',{slug:landing.slug,content:landing.content});
 r=await put(owner,{logo:'',logoAlt:'',headerColor:'#112233'});html=(await owner.request('/api/landings/'+fixture.landing+'/render','POST',{slug:landing.slug,content:landing.content})).data.html;
 check('without store logo the Tinbana logo returns',r.status===200&&html.includes('/brand/tinvana-light.svg'));
+// Header color follows the primary color by default; a light color gets dark menu text; a landing color wins.
+const render=async c=>(await owner.request('/api/landings/'+fixture.landing+'/render','POST',{slug:landing.slug,content:c})).data.html;
+r=await put(owner,{logo:'',logoAlt:'',headerColor:''});html=await render(landing.content);
+check('header takes the primary color when the store has no header color',r.status===200&&html.includes('--header-bg:'+landing.content.visual.primaryColor)&&!html.includes('landing-header is-sticky is-light'));
+html=await render({...landing.content,visual:{...landing.content.visual,primaryColor:'#ffd400'}});check('light primary color gets the dark menu text',html.includes('--header-bg:#ffd400')&&/class="landing-header[^"]*is-light/.test(html));
+html=await render({...landing.content,header:{...landing.content.header,backgroundColor:'#330033'}});check('a landing header color wins over the store',html.includes('--header-bg:#330033'));
+html=await render({...landing.content,header:{...landing.content.header,backgroundColor:'#06444a'}});check('old default header color now follows the store',html.includes('--header-bg:'+landing.content.visual.primaryColor));
 console.log(count+' checks passed');
