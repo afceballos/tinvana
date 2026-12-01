@@ -15,3 +15,9 @@
 .builder-suggested{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:-6px 0 16px;padding:10px 12px;border:1px dashed var(--line);border-radius:12px;font-size:13px}
 .builder-suggested strong{font-variant-numeric:tabular-nums}
 .builder-suggested .secondary{padding:7px 12px;font-size:12px}
+
+/* Undo / redo buttons in the builder top bar. */
+.builder-history{display:inline-flex;gap:4px}
+.builder-history button{display:inline-grid;place-items:center;width:42px;min-width:42px;padding:0}
+.builder-history .icon{width:18px;height:18px}
+@media(max-width:650px){.builder-history{flex-basis:100%}.builder-top-actions .builder-history .secondary{flex:0 0 44px;padding:0}}

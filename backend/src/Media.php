@@ -43,6 +43,7 @@ final class Media {
   return ['assets'=>array_map([self::class,'item'],array_slice($rows,0,24)),'hasNext'=>count($rows)>24,'months'=>$months,'page'=>$page];
  }
  public static function isPublished(array $asset,string $path):bool {
+  if(StoreBrand::publicLogo((string)$asset['user_id'],$path))return true;
   $rows=Database::all("SELECT published_content FROM landing_pages WHERE user_id=? AND status='published' AND published_content::text LIKE ?",[$asset['user_id'],'%'.$path.'%']);
   foreach($rows as $row)foreach(Blocks::imageUrls(self::rebase(json_decode($row['published_content'],true))) as $url)if(parse_url($url,PHP_URL_PATH)===$path)return true;
   return false;

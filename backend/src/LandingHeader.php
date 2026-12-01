@@ -8,10 +8,14 @@ final class LandingHeader {
   $mode=$value['mode']??'auto';if(!in_array($mode,['auto','custom'],true))throw new HttpError(422,'Modo del menú inválido.');$out['mode']=$mode;
   $logo=Support::text($value['logo']??'',2000,false);if($logo!==''&&!Support::url($logo))throw new HttpError(422,'El logo requiere una URL HTTP o HTTPS.');$out['logo']=$logo;$out['logoAlt']=Support::text($value['logoAlt']??'ZenZales',100,false);
   $color=$value['backgroundColor']??'#06444a';if(!is_string($color)||!preg_match('/^#[0-9a-f]{6}$/i',$color))throw new HttpError(422,'Color del encabezado inválido.');
-  $rgb=array_map(fn($offset)=>hexdec(substr($color,$offset,2))/255,[1,3,5]);$rgb=array_map(fn($v)=>$v<=.04045?$v/12.92:(($v+.055)/1.055)**2.4,$rgb);$lum=.2126*$rgb[0]+.7152*$rgb[1]+.0722*$rgb[2];if(1.05/($lum+.05)<4.5)throw new HttpError(422,'Elige un fondo oscuro para mantener legibles el menú blanco y el logo.');$out['backgroundColor']=$color;
+  if(!self::dark($color))throw new HttpError(422,'Elige un fondo oscuro para mantener legibles el menú blanco y el logo.');$out['backgroundColor']=$color;
   $items=$value['items']??[];if(!is_array($items)||!array_is_list($items)||count($items)>50)throw new HttpError(422,'Máximo 50 enlaces en el menú.');$seen=[];$known=array_column($blocks,'id');$out['items']=[];
   foreach($items as $item){if(!is_array($item)||!is_string($item['id']??null)||!Support::isUuid($item['id'])||isset($seen[$item['id']]))throw new HttpError(422,'Enlace de menú inválido o duplicado.');$seen[$item['id']]=true;$enabled=$item['enabled']??true;if(!is_bool($enabled))throw new HttpError(422,'Visibilidad de enlace inválida.');$label=Support::text($item['label']??'',60,false);if(in_array($item['id'],$known,true))$out['items'][]=['id'=>$item['id'],'label'=>$label,'enabled'=>$enabled];}
   return $out;
+ }
+ /** White menu text and logo need 4.5:1 against the header background. */
+ public static function dark(string $color):bool {
+  $rgb=array_map(fn($offset)=>hexdec(substr($color,$offset,2))/255,[1,3,5]);$rgb=array_map(fn($v)=>$v<=.04045?$v/12.92:(($v+.055)/1.055)**2.4,$rgb);$lum=.2126*$rgb[0]+.7152*$rgb[1]+.0722*$rgb[2];return 1.05/($lum+.05)>=4.5;
  }
  public static function label(array $block):string {return $block['type']==='hero'?'Inicio':mb_substr(trim(strip_tags($block['data']['title']??''))?:Blocks::registry()[$block['type']]['name'],0,60);}
  public static function entries(array $header,array $blocks):array {

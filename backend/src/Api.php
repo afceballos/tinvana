@@ -135,8 +135,10 @@ final class Api {
    }
   }
   if($path==='/api/template-settings'){
-   if($method==='GET'){$r=Database::one('SELECT settings FROM template_settings WHERE user_id=?',[$owner]);$s=$r?json_decode($r['settings'],true):[];return ['settings'=>array_replace($s,Landing::visual($s))];}
-   if($method==='PUT'){$s=Landing::visual(self::body());Database::query('INSERT INTO template_settings(user_id,settings) VALUES(?,?::jsonb) ON CONFLICT(user_id) DO UPDATE SET settings=template_settings.settings||excluded.settings,updated_at=now()',[$owner,Support::json($s)]);return ['settings'=>$s];}
+   if($method==='GET'){$r=Database::one('SELECT settings FROM template_settings WHERE user_id=?',[$owner]);$s=$r?json_decode($r['settings'],true):[];unset($s['brand']);return ['settings'=>array_replace($s,Landing::visual($s)),'brand'=>StoreBrand::get($owner),'landings'=>(int)(Database::one('SELECT count(*) AS n FROM landing_pages WHERE user_id=?',[$owner])['n']??0)];}
+   if($method==='PUT'){$b=self::body();$s=Landing::visual($b);$save=$s;if(array_key_exists('brand',$b))$save['brand']=StoreBrand::validate($b['brand'],$owner);Database::query('INSERT INTO template_settings(user_id,settings) VALUES(?,?::jsonb) ON CONFLICT(user_id) DO UPDATE SET settings=template_settings.settings||excluded.settings,updated_at=now()',[$owner,Support::json($save)]);return ['settings'=>$s,'brand'=>$save['brand']??StoreBrand::get($owner)];}
+  }
+  if($path==='/api/template-settings/apply'&&$method==='POST'){Auth::limit('brand-apply:'.$owner,10,600);return StoreBrand::applyAll($owner);
   }
   if($path==='/api/builder-templates'){
    $stored=Database::one('SELECT settings FROM template_settings WHERE user_id=?',[$owner]);$settings=$stored?json_decode($stored['settings'],true):Landing::defaults();$templates=$settings['layouts']??[];

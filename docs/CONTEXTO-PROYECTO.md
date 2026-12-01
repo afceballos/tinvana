@@ -368,6 +368,7 @@ Estado al cerrar las pruebas de pedidos: fixtures eliminados y servicios de prue
 | Pedidos y correcciones | [ORDERS.md](ORDERS.md) |
 | Ofertas y variantes | [PRODUCT-OFFERS.md](PRODUCT-OFFERS.md) |
 | Cupones de descuento | [COUPONS.md](COUPONS.md) |
+| Logo y marca de la tienda; deshacer en el editor | Bitácora 2026-12-01 en este documento |
 | Preparación de órdenes Dropi | [DROPI-ORDERS.md](DROPI-ORDERS.md) |
 | Productos propios (sin Dropi) | [OWN-PRODUCTS.md](OWN-PRODUCTS.md) |
 | Píxeles y medición de la tienda | [STORE-TRACKING.md](STORE-TRACKING.md) |
@@ -1303,6 +1304,50 @@ Hitos anteriores agrupados por funcionalidad; no se asignan fechas precisas que 
     - la página del panel se ve bien en escritorio y en celular, sin desborde horizontal.
 - **Datos reales:** ninguno. Migraciones aplicadas solo en la base local de pruebas.
 - **Siguiente paso:** subir. En el hosting, el cron `migrate:auto` aplica 070 y 071. Después, probar con un cupón real.
+- **Actualización 2026-11-30:** subido en el commit `8819216`. Falta probarlo en el hosting.
+
+### 2026-12-01 · Logo de la tienda en «Plantilla de marca» y deshacer/rehacer en el editor
+- **Pedido del usuario:**
+  - En la configuración de diseño y colores de marca, poder subir el logo de la tienda. Así sale en el menú de las landings y toma el color de marca por defecto, sin configurarlo landing por landing.
+  - En el editor de landings, poder deshacer con Ctrl+Z y tener botones para deshacer y rehacer.
+- **Cambio:**
+  - **Plantilla de marca**, tarjeta nueva «Logo y encabezado»:
+    - logo: se sube o se elige de «Mis archivos»;
+    - nombre de la tienda: es el texto alternativo del logo;
+    - fondo del encabezado: debe ser oscuro, con contraste 4.5:1 para el menú blanco.
+    - Se guarda en `template_settings.settings.brand` (`backend/src/StoreBrand.php`). No hay migración.
+  - Una landing con el logo vacío muestra el logo de la tienda al renderizar. Por eso, si se cambia el logo en la plantilla, cambia en todas las landings que no tienen logo propio.
+  - Las landings nuevas toman el color del encabezado y el nombre de la tienda. Los colores y el estilo se siguen copiando como antes.
+  - El logo de la tienda es público mientras la tienda tenga una landing publicada. No se puede borrar de «Mis archivos» mientras esté en uso.
+  - Botón «Aplicar a mis landings» (`POST /api/template-settings/apply`, 10 cada 10 min):
+    - lleva el color principal, el color de fondo, el fondo del encabezado y el logo de la tienda a todas las landings, tanto al borrador como a la versión publicada;
+    - pide confirmación antes de aplicar;
+    - no toca textos, secciones ni estilos.
+  - En el editor de cada landing, el encabezado muestra el logo de la tienda cuando la landing no tiene uno propio. Hay un botón «Usar el logo de la tienda».
+  - **Editor de landings**, botones Deshacer y Rehacer en la barra superior:
+    - atajos: Ctrl+Z, y Ctrl+Y o Ctrl+Shift+Z; en Mac funciona con Cmd;
+    - historial de hasta 100 pasos;
+    - los cambios con menos de 0,7 s de diferencia, como al escribir, cuentan como un solo paso;
+    - dentro del editor de texto enriquecido se respeta el deshacer propio del navegador;
+    - el historial se reinicia al abrir otra landing.
+  - Corrección de paso: la barra «Todo guardado» de la plantilla quedaba corrida a la derecha en celular.
+- **Comprobado (local, MariaDB aislada):**
+  - `store-brand` 19 (nueva): validaciones, aislamiento entre tiendas, logo en la landing publicada, aplicar a landings, logo propio respetado, landing nueva, protección contra borrado y vuelta al logo de Tinbana.
+  - También pasan `coupons` 34 y `media-delete` 28.
+  - `builder-http` falla en «duplicate prevention retained». Falla igual sin estos cambios, así que es un fallo previo. `header` necesita el servidor de demostración (`.tools/demo-runtime.json`), que no estaba corriendo.
+  - En el navegador (Edge headless):
+    - subir el logo;
+    - guardar;
+    - en el editor, cambiar el título, deshacer con Ctrl+Z y rehacer con el botón;
+    - el encabezado muestra el logo de la tienda;
+    - en celular (390 px), el panel y el editor no se desbordan.
+- **Incidente durante la prueba:** se levantó el servidor PHP de pruebas sin cargar `.tools/test-env.json`, así que apuntó a la base de `backend/.env` (Supabase).
+  - Se hicieron unos 4 intentos de inicio de sesión fallidos con el correo de la cuenta de prueba.
+  - Esos intentos solo pudieron escribir contadores de límite de intentos (`Auth::limit`), que vencen en 15 minutos.
+  - No se creó ni modificó ningún dato de tiendas, landings ni pedidos.
+  - Desde entonces el servidor se levanta siempre con el entorno de pruebas cargado.
+- **Datos reales:** ninguno, salvo esos contadores de intentos.
+- **Siguiente paso:** subir y probar en el hosting: subir el logo, revisar una landing publicada y usar deshacer en el editor.
 
 ### Plantilla para la próxima actualización
 

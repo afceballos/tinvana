@@ -1,8 +1,10 @@
-import {useEffect,useMemo,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
+import {MediaPickerButton} from './MediaLibrary';
+import {forgetStoreBrand} from './HeaderEditor';
 import {api} from './api';
 import {Icon} from './ui';
 import {useFeedbackState} from './Notifications';
-import type {Visual,LandingTheme,LandingFont,ShareChannel} from './types';
+import type {Visual,LandingTheme,LandingFont,ShareChannel,StoreBrand} from './types';
 import './template-studio.css';
 
 const presets:{name:string;primaryColor:string;backgroundColor:string}[]=[
@@ -63,12 +65,28 @@ export function DesignChoices({value,onChange,compact=false}:{value:Visual;onCha
  </>;
 }
 
-function Preview({value,device}:{value:Visual;device:'desktop'|'mobile'}){
+/** Store logo, brand name and header color: every landing without its own logo shows this one. */
+function BrandCard({value,onChange,onError}:{value:StoreBrand;onChange:(patch:Partial<StoreBrand>)=>void;onError:(m:string)=>void}){
+ const input=useRef<HTMLInputElement>(null);const [busy,setBusy]=useState(false);
+ const dark=contrast(value.headerColor,'#ffffff')>=4.5;
+ async function upload(file:File){if(file.size>8*1024*1024){onError('El logo debe pesar 8 MB o menos.');return;}setBusy(true);try{const body=new FormData();body.append('image',file);const r=await api<{image:{url:string}}>('/api/media',{method:'POST',body});onChange({logo:r.image.url});}catch(e){onError((e as Error).message);}finally{setBusy(false);}}
+ return <section className="panel ts-card ts-brand"><header><h2>Logo y encabezado</h2><p>Tu logo sale en el menú de todas tus landings. Si una landing tiene su propio logo, ese se respeta.</p></header>
+  <div className="ts-brand-logo" style={{background:value.headerColor}}>{value.logo?<img src={value.logo} alt={value.logoAlt||'Logo de la tienda'}/>:<span><Icon name="image"/>Aún sin logo · se muestra el de Tinbana</span>}</div>
+  <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value='';if(file)void upload(file);}}/>
+  <div className="ts-brand-actions"><button type="button" className="secondary" disabled={busy} onClick={()=>input.current?.click()}><Icon name="plus"/>{busy?'Optimizando logo…':value.logo?'Reemplazar logo':'Subir logo'}</button><MediaPickerButton selected={value.logo?[value.logo]:[]} disabled={busy} onChoose={logo=>onChange({logo})}/>{value.logo&&<button type="button" className="secondary" disabled={busy} onClick={()=>onChange({logo:''})}><Icon name="trash"/>Quitar</button>}</div>
+  <p className="small muted">PNG, JPEG o WebP hasta 8 MB. Conserva la transparencia. Como el encabezado es oscuro, usa una versión clara del logo.</p>
+  <label>Nombre de la tienda<input value={value.logoAlt} maxLength={100} placeholder="Ej. Casa Bonita" onChange={e=>onChange({logoAlt:e.target.value})}/><span className="small muted">Se usa como texto alternativo del logo (lectores de pantalla y buscadores).</span></label>
+  <ColorField label="Fondo del encabezado" hint="Color oscuro detrás del logo y del menú" value={value.headerColor} onChange={headerColor=>onChange({headerColor})}/>
+  {!dark&&<div className="ts-contrast is-warn" role="alert"><Icon name="lock"/><div><strong>Este fondo es muy claro</strong><span>El menú y el logo van en blanco. Elige un color más oscuro para poder guardar.</span></div></div>}
+ </section>;
+}
+
+function Preview({value,brand,device}:{value:Visual;brand:StoreBrand;device:'desktop'|'mobile'}){
  const phone=/^[1-9][0-9]{7,14}$/.test(value.whatsapp);const sharing=Object.values(value.share).some(Boolean);
  return <div className={'ts-frame ts-'+device+' ts-look-'+value.theme} style={{['--ts-primary' as string]:value.primaryColor,['--ts-on-primary' as string]:onColor(value.primaryColor),['--ts-bg' as string]:value.backgroundColor}} aria-label="Vista previa aproximada de una landing">
   <div className="ts-chrome"><i/><i/><i/><span>tu-marca.com/p/producto</span></div>
   <div className={'ts-page lp-font-'+value.font}>
-   <div className="ts-nav"><b>Tu marca</b><span/><span/><span/></div>
+   <div className="ts-nav" style={{background:brand.headerColor}}>{brand.logo?<img src={brand.logo} alt=""/>:<b>{brand.logoAlt||'Tu marca'}</b>}<span/><span/><span/></div>
    <div className="ts-hero"><div className="ts-copy"><small>Nuevo</small><h3>Un producto pensado para ti</h3><p>Descripción breve que explica el beneficio principal en una frase clara.</p><div className="ts-price"><strong>$ 89.900</strong><s>$ 119.900</s><em>Ahorras 25%</em></div><button type="button" tabIndex={-1} className="ts-cta">{value.buttonText||'Pedir ahora'}</button><div className="ts-trust"><span><Icon name="truck"/>Envío a todo el país</span><span><Icon name="check"/>Pago contraentrega</span></div></div><div className="ts-art"><img src="/brand/tinvana-origami.svg" alt=""/></div></div>
    <div className="ts-benefits"><span/><span/><span/></div>
    {(phone||sharing)&&<div className="ts-floats">{sharing&&<span className="ts-share-float" title="Compartir"><Icon name="link"/></span>}{phone&&<span className="ts-wa" title="Botón de WhatsApp"><Icon name="whatsapp"/></span>}</div>}
@@ -78,18 +96,21 @@ function Preview({value,device}:{value:Visual;device:'desktop'|'mobile'}){
 
 export function TemplateStudio(){
  const [value,setValue]=useState<Visual|null>(null);const [saved,setSaved]=useState<Visual|null>(null);
+ const [brand,setBrand]=useState<StoreBrand>({logo:'',logoAlt:'',headerColor:'#1e1e1e'});const [savedBrand,setSavedBrand]=useState<StoreBrand>(brand);const [landings,setLandings]=useState(0);const [applying,setApplying]=useState(false);
  const [error,setError]=useFeedbackState('error');const [notice,setNotice]=useFeedbackState('success');const [busy,setBusy]=useState(false);const [device,setDevice]=useState<'desktop'|'mobile'>('desktop');
- useEffect(()=>{api<{settings:Visual}>('/api/template-settings').then(r=>{setValue(r.settings);setSaved(r.settings);}).catch(e=>setError(e.message));},[]);
- const dirty=useMemo(()=>!!value&&!!saved&&JSON.stringify(value)!==JSON.stringify(saved),[value,saved]);
+ useEffect(()=>{api<{settings:Visual;brand:StoreBrand;landings:number}>('/api/template-settings').then(r=>{setValue(r.settings);setSaved(r.settings);setBrand(r.brand);setSavedBrand(r.brand);setLandings(r.landings);}).catch(e=>setError(e.message));},[]);
+ const dirty=useMemo(()=>!!value&&!!saved&&(JSON.stringify(value)!==JSON.stringify(saved)||JSON.stringify(brand)!==JSON.stringify(savedBrand)),[value,saved,brand,savedBrand]);
  if(!value)return <><div className="section-heading"><div><span className="eyebrow">DISEÑO COMPARTIDO</span><h1>Tu plantilla de landings</h1></div></div><div className="ts-skeleton" aria-busy="true"><span/><span/></div></>;
  const text=onColor(value.primaryColor);const ratio=contrast(value.primaryColor,text);const level=ratio>=7?'AAA':ratio>=4.5?'AA':'Bajo';
  const set=(patch:Partial<Visual>)=>setValue({...value,...patch});
- async function save(event:React.FormEvent){event.preventDefault();setBusy(true);try{const r=await api<{settings:Visual}>('/api/template-settings',{method:'PUT',body:JSON.stringify({primaryColor:value!.primaryColor,backgroundColor:value!.backgroundColor,buttonText:value!.buttonText,whatsapp:value!.whatsapp,theme:value!.theme,font:value!.font,share:value!.share})});setSaved(r.settings&&r.settings.theme?{...value!,...r.settings}:value);setNotice('Plantilla guardada.');setError('');}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
+ async function applyAll(){if(dirty){setError('Guarda la plantilla antes de aplicarla a tus landings.');return;}if(!window.confirm('Se cambiarán los colores, el fondo del encabezado y el logo de tus '+landings+' landings, también de las publicadas. Los textos, secciones y estilos no cambian. ¿Continuar?'))return;setApplying(true);try{const r=await api<{updated:number}>('/api/template-settings/apply',{method:'POST'});setNotice(r.updated===1?'Se actualizó 1 landing.':'Se actualizaron '+r.updated+' landings.');setError('');}catch(e){setError((e as Error).message);}finally{setApplying(false);}}
+ async function save(event:React.FormEvent){event.preventDefault();setBusy(true);try{const r=await api<{settings:Visual;brand?:StoreBrand}>('/api/template-settings',{method:'PUT',body:JSON.stringify({primaryColor:value!.primaryColor,backgroundColor:value!.backgroundColor,buttonText:value!.buttonText,whatsapp:value!.whatsapp,theme:value!.theme,font:value!.font,share:value!.share,brand})});setSaved(r.settings&&r.settings.theme?{...value!,...r.settings}:value);if(r.brand){setBrand(r.brand);setSavedBrand(r.brand);}forgetStoreBrand();setNotice('Plantilla guardada.');setError('');}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
  return <form className="ts" onSubmit={save}>
   <div className="section-heading"><div><span className="eyebrow">DISEÑO COMPARTIDO</span><h1>Tu plantilla de landings</h1></div></div>
-  <p className="muted">Estos ajustes se copian al crear nuevas landings. Puedes personalizar cada página en su editor.</p>
+  <p className="muted">Tu logo aparece solo en el menú de todas tus landings. Los colores y el estilo se copian al crear nuevas landings; para las que ya tienes, usa «Aplicar a mis landings». Cada página se puede seguir ajustando en su editor.</p>
   <div className="ts-layout">
    <div className="ts-controls">
+    <BrandCard value={brand} onChange={patch=>setBrand(b=>({...b,...patch}))} onError={setError}/>
     <section className="panel ts-card"><header><h2>Estilo y tipografía</h2><p>Cómo se ven tus landings. Todos los estilos usan tu color de marca y cargan rápido.</p></header>
      <DesignChoices value={value} onChange={set}/>
     </section>
@@ -104,16 +125,17 @@ export function TemplateStudio(){
      <label>Texto del botón<input value={value.buttonText} required maxLength={100} onChange={e=>set({buttonText:e.target.value})}/><span className="small muted ts-count">{value.buttonText.length}/100</span></label>
      <label>WhatsApp opcional<input value={value.whatsapp} placeholder="Ej. 573001234567" pattern="[1-9][0-9]{7,14}" inputMode="numeric" onChange={e=>set({whatsapp:e.target.value})}/><span className="small muted">Código de país + número, sin espacios ni +. Aparece como botón flotante abajo a la derecha. Vacío lo oculta.</span></label>
     </section>
+    {landings>0&&<section className="panel ts-card"><header><h2>Aplicar a mis landings</h2><p>Lleva los colores, el fondo del encabezado y el logo de la tienda a las {landings} landings que ya tienes, también a las publicadas.</p></header><div><button type="button" className="secondary" disabled={applying||busy} onClick={()=>void applyAll()}><Icon name="refresh"/>{applying?'Aplicando…':'Aplicar a mis landings'}</button></div></section>}
    </div>
    <aside className="ts-preview" aria-label="Vista previa">
     <div className="ts-preview-top"><h2>Vista previa</h2><div className="ts-device" role="group" aria-label="Dispositivo"><button type="button" aria-pressed={device==='desktop'} onClick={()=>setDevice('desktop')}>Escritorio</button><button type="button" aria-pressed={device==='mobile'} onClick={()=>setDevice('mobile')}>Móvil</button></div></div>
-    <Preview value={value} device={device}/>
+    <Preview value={value} brand={brand} device={device}/>
     <p className="small muted">Vista aproximada: cada landing usa tus bloques y textos reales.</p>
    </aside>
   </div>
   <div className={'ts-savebar'+(dirty?' is-dirty':' is-clean')} role="region" aria-label="Guardar cambios">
    <span role="status"><i/>{dirty?'Cambios sin guardar':'Todo guardado'}</span>
-   <div><button type="button" className="secondary" disabled={!dirty||busy} onClick={()=>setValue(saved)}><Icon name="reset"/>Descartar</button><button className="primary" disabled={busy}>{busy?'Guardando…':'Guardar plantilla'}</button></div>
+   <div><button type="button" className="secondary" disabled={!dirty||busy} onClick={()=>{setValue(saved);setBrand(savedBrand);}}><Icon name="reset"/>Descartar</button><button className="primary" disabled={busy||contrast(brand.headerColor,'#ffffff')<4.5}>{busy?'Guardando…':'Guardar plantilla'}</button></div>
   </div>
  </form>;
 }

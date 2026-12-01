@@ -135,3 +135,17 @@
 .ts-look-bold .ts-hero p,.ts-look-bold .ts-hero small{color:inherit;opacity:.85}
 .ts-look-bold .ts-cta{background:#1e1e1e!important;color:#fff!important;border-radius:6px;box-shadow:3px 3px 0 #fff}
 @media (max-width:640px){.ts-themes,.ts-fonts,.ts-share{grid-template-columns:1fr}}
+/* Store logo card and logo in the preview header. */
+.ts-brand-logo{display:grid;place-items:center;min-height:96px;padding:18px;border-radius:14px;border:1px solid #0000001a}
+.ts-brand-logo img{max-width:min(260px,100%);max-height:64px;object-fit:contain}
+.ts-brand-logo span{display:inline-flex;align-items:center;gap:8px;color:#ffffffc7;font-size:13px;font-weight:600}
+.ts-brand-logo .icon{width:18px;height:18px}
+.ts-brand-actions{display:flex;flex-wrap:wrap;gap:8px}
+.ts-brand-actions button{display:inline-flex;align-items:center;gap:6px}
+.ts-brand-actions .icon{width:16px;height:16px}
+.ts-page .ts-nav{margin:-4px -4px 16px;padding:8px 10px;border-radius:10px}
+.ts-page .ts-nav img{max-height:24px;max-width:110px;margin-right:auto;object-fit:contain}
+.ts-page .ts-nav b,:root[data-theme=dark] .ts-page .ts-nav b{color:#fff}
+.ts-page .ts-nav span{background:#ffffff40}
+/* The saved state also stays centered (only the dirty state had the -50% shift). */
+.ts-savebar.is-clean{transform:translateX(-50%)}
