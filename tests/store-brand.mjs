@@ -62,9 +62,11 @@ r=await put(owner,{logo:'',logoAlt:'',headerColor:'#112233'});html=(await owner.
 check('without store logo the Tinbana logo returns',r.status===200&&html.includes('/brand/tinvana-light.svg'));
 // Header color follows the primary color by default; a light color gets dark menu text; a landing color wins.
 const render=async c=>(await owner.request('/api/landings/'+fixture.landing+'/render','POST',{slug:landing.slug,content:c})).data.html;
-r=await put(owner,{logo:'',logoAlt:'',headerColor:''});html=await render(landing.content);
-check('header takes the primary color when the store has no header color',r.status===200&&html.includes('--header-bg:'+landing.content.visual.primaryColor)&&!html.includes('landing-header is-sticky is-light'));
-html=await render({...landing.content,visual:{...landing.content.visual,primaryColor:'#ffd400'}});check('light primary color gets the dark menu text',html.includes('--header-bg:#ffd400')&&/class="landing-header[^"]*is-light/.test(html));
+r=await put(owner,{logo:'',logoAlt:'',headerColor:''},{primaryColor:'#0b62c4',backgroundColor:'#f1f7ff'});html=await render(landing.content);
+check('header takes the template primary color when the store has no header color',r.status===200&&html.includes('--header-bg:#0b62c4')&&!/class="landing-header[^"]*is-light/.test(html));
+html=await render({...landing.content,visual:{...landing.content.visual,primaryColor:'#990000'}});check('a landing with another primary color still shows the template color',html.includes('--header-bg:#0b62c4'));
+r=await put(owner,{logo:'',logoAlt:'',headerColor:''},{primaryColor:'#ffd400',backgroundColor:'#f1f7ff'});html=await render(landing.content);
+check('changing the template primary color updates the landing header, light color gets dark menu text',r.status===200&&html.includes('--header-bg:#ffd400')&&/class="landing-header[^"]*is-light/.test(html));
 html=await render({...landing.content,header:{...landing.content.header,backgroundColor:'#330033'}});check('a landing header color wins over the store',html.includes('--header-bg:#330033'));
-html=await render({...landing.content,header:{...landing.content.header,backgroundColor:'#06444a'}});check('old default header color now follows the store',html.includes('--header-bg:'+landing.content.visual.primaryColor));
+html=await render({...landing.content,header:{...landing.content.header,backgroundColor:'#06444a'}});check('old default header color now follows the store',html.includes('--header-bg:#ffd400'));
 console.log(count+' checks passed');

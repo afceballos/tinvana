@@ -26,6 +26,17 @@ final class StoreBrand {
   if(is_string($b['headerColor']??null)&&preg_match('/^#[0-9a-f]{6}$/i',$b['headerColor']))$out['headerColor']=$b['headerColor'];
   return $cache[$owner]=$out;
  }
+ /**
+  * Store header color: the custom color of «Plantilla de marca», or else its primary color (not the landing's copy,
+  * so changing the template updates every landing). $fallback only when the store never saved a template.
+  */
+ public static function color(string $owner,string $fallback):string {
+  static $cache=[];if(isset($cache[$owner]))return $cache[$owner];
+  $b=self::get($owner);if($b['headerColor']!=='')return $cache[$owner]=$b['headerColor'];
+  $row=$owner!==''?Database::one('SELECT settings FROM template_settings WHERE user_id=?',[$owner]):null;$s=$row?json_decode((string)$row['settings'],true):null;
+  if(!is_array($s))return $fallback;
+  try{return $cache[$owner]=Landing::visual($s)['primaryColor'];}catch(HttpError){return $fallback;}
+ }
  public static function saved(string $owner):bool {
   $row=Database::one('SELECT settings FROM template_settings WHERE user_id=?',[$owner]);$s=$row?json_decode((string)$row['settings'],true):[];return is_array($s['brand']??null);
  }
@@ -35,7 +46,7 @@ final class StoreBrand {
  }
  /** At render time: an empty header color takes the store header color, or else the landing primary color; an empty logo takes the store logo. */
  public static function fill(array $header,string $owner,string $primary):array {
-  $b=self::get($owner);if(($header['backgroundColor']??'')==='')$header['backgroundColor']=$b['headerColor']?:$primary;
+  $b=self::get($owner);if(($header['backgroundColor']??'')==='')$header['backgroundColor']=self::color($owner,$primary);
   if(($header['logo']??'')!==''||$b['logo']==='')return $header;
   $header['logo']=$b['logo'];$alt=(string)($header['logoAlt']??'');if($alt===''||$alt==='ZenZales'||$alt==='Logo de la tienda')$header['logoAlt']=$b['logoAlt']?:'Logo de la tienda';return $header;
  }

@@ -1372,6 +1372,12 @@ Hitos anteriores agrupados por funcionalidad; no se asignan fechas precisas que 
   - En el navegador: la sección «Colores» muestra la casilla y el selector. La landing publicada muestra el encabezado naranja `#ff6a00` con menú oscuro.
 - **Datos reales:** ninguno.
 - **Siguiente paso:** subir. Revisar en el hosting si el logo de la tienda se ve bien sobre el color principal; si no, desmarcar la casilla y elegir otro color.
+- **Actualización:** subido en el commit `46c5778`.
+- **Ajuste del mismo día:** el usuario pidió que la cabecera tome siempre el color por defecto de Plantilla de marca, y que solo cambie si alguien la ajusta a propósito en una landing.
+  - **Cambio:** `StoreBrand::color()` usa el color de encabezado de la plantilla o, si no hay, el **color principal de la plantilla**. Ya no usa la copia del color principal que guarda cada landing. Así, cambiar la plantilla actualiza el encabezado de todas las landings que no tienen color propio.
+  - **Editor:** la vista previa del encabezado usa ese mismo color.
+  - **Comprobado:** `store-brand` 24, `coupons` 34 y `header.php` 15. Una prueba nueva confirma que una landing con otro color principal sigue mostrando el color de la plantilla.
+  - **Limitación:** una landing que antes de este cambio ya tenía un color de encabezado propio, distinto de los valores por defecto antiguos, lo conserva. Para quitárselo hay dos caminos: marcar «Usar el color de la tienda en el encabezado» en su editor, o usar «Aplicar a mis landings».
 
 ### Plantilla para la próxima actualización
 
