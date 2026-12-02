@@ -1,4 +1,4 @@
-export type Access={plan:{id:string;name:string}|null;features:Record<string,boolean>;limits:Record<string,number|null>;usage:Record<string,number>};
+export type Access={plan:{id:string;name:string}|null;features:Record<string,boolean>;limits:Record<string,number|null>;usage:Record<string,number>;unlock?:Record<string,string>};
 export type User={id:string;email:string;role:string;first_name?:string;last_name?:string;avatar?:string|null;access?:Access;tour_seen?:boolean};
 export type Integration={id:string;name:string;configured:boolean};
 export type ProductVariant={id:string;label:string;options:{name:string;value:string}[];sku:string|null;price:number|null;suggestedPrice:number|null;stock:number|null;image:string|null};

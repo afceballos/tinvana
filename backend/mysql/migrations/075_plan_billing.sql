@@ -1,0 +1,1 @@
+ALTER TABLE users ADD COLUMN billing_status VARCHAR(30) NULL, ADD COLUMN plan_reminded_at DATETIME(6) NULL

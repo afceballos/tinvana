@@ -7,7 +7,7 @@
     ]
   },
   "home.html": {
-    "file": "assets/home-C8fFE4Dh.js",
+    "file": "assets/home-Bp7D7hJZ.js",
     "name": "home",
     "src": "home.html",
     "isEntry": true,
@@ -15,11 +15,11 @@
       "_OrigamiScene-BlLvCjC2.js"
     ],
     "css": [
-      "assets/home-DStnO42Q.css"
+      "assets/home-C1Cekv6B.css"
     ]
   },
   "index.html": {
-    "file": "assets/main-DkWGP5Uy.js",
+    "file": "assets/main-DS_MKwbo.js",
     "name": "main",
     "src": "index.html",
     "isEntry": true,
@@ -27,7 +27,7 @@
       "_OrigamiScene-BlLvCjC2.js"
     ],
     "css": [
-      "assets/main-DfMH7WKV.css"
+      "assets/main-BZv74Ftc.css"
     ]
   },
   "node_modules/three/build/three.module.js": {

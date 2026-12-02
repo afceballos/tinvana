@@ -370,6 +370,8 @@ Estado al cerrar las pruebas de pedidos: fixtures eliminados y servicios de prue
 | Cupones de descuento | [COUPONS.md](COUPONS.md) |
 | Logo y marca de la tienda; deshacer en el editor | Bitácora 2026-12-01 en este documento |
 | API de Conversiones de Meta | [META-CAPI.md](META-CAPI.md) |
+| Planes Tinbana | [PLANES.md](PLANES.md) |
+| Cobro de planes con Wompi | [COBROS-WOMPI.md](COBROS-WOMPI.md) |
 | Preparación de órdenes Dropi | [DROPI-ORDERS.md](DROPI-ORDERS.md) |
 | Productos propios (sin Dropi) | [OWN-PRODUCTS.md](OWN-PRODUCTS.md) |
 | Píxeles y medición de la tienda | [STORE-TRACKING.md](STORE-TRACKING.md) |
@@ -1457,6 +1459,61 @@ Hitos anteriores agrupados por funcionalidad; no se asignan fechas precisas que 
   - Ninguna prueba automática usaba esa pantalla.
 - **Datos reales:** ninguno.
 - **Siguiente paso:** subir.
+
+### 2026-12-01 · Planes Tinbana con lo que existe hoy
+- **Pedido del usuario:** crear los planes del documento «Planes Tinbana» con lo que existe hoy. Más adelante: multi tienda, multimoneda y plataformas distintas a Dropi.
+- **Decisiones:**
+  - Wompi, cupones y kits van desde Emprende.
+  - Se agregan interruptores nuevos.
+  - Los planes se crean sin predeterminado.
+  - Se crean con una migración automática.
+- **Cambio:**
+  - Arranque (gratis), Emprende (USD 39), Escala (USD 89) y Pro (USD 199), creados por la migración PG 048 / MySQL 074 solo si el nombre no existe.
+  - Interruptores nuevos: `offers`, `coupons`, `meta_capi` y `white_label`. Este último está apagado por defecto.
+  - Bloqueo suave con «Disponible desde el plan …» (`access.unlock`).
+  - Guía: [PLANES.md](PLANES.md).
+- **Comprobado (local, MariaDB aislada):**
+  - `plans` 20 (nueva).
+  - También pasan `admin` 39, `coupons` 34, `quantity-offers` 11, `kit-builder` 17, `meta-capi` 29, `store-tracking` 16, `orders` 37, `wompi-payments` 41, `landing-variants` 40, `store-brand` 24, `landing-lifecycle` 21 y `landing-stock` 31.
+  - `builder-http` volvió a fallar en «duplicate prevention retained», un fallo intermitente previo. `account-access` necesita su propio servidor en el puerto 8084, que no estaba corriendo.
+  - En el navegador, con una cuenta en Arranque:
+    - Cupones muestra «Tu plan Arranque no incluye esta función. Disponible desde el plan Emprende.»;
+    - Precio muestra el bloqueo de ofertas;
+    - la tarjeta «Arma tu kit» sale en gris.
+- **Datos reales:** ninguno.
+- **Siguiente paso:**
+  1. Subir.
+  2. En el superadmin, revisar los planes y asignarlos.
+  3. Después, multi tienda.
+
+### 2026-12-02 · Planes públicos, «Mi plan» y cobro con Wompi
+- **Pedido del usuario:**
+  - Que el público vea los planes.
+  - Una página «Mi plan».
+  - Cobrar los planes con la cuenta propia, configurada en el superadmin. Primero dijo Stripe y lo corrigió: es **la cuenta de Wompi de Tinbana**.
+- **Decisiones:**
+  - Pago mensual con aviso, sin cobro automático.
+  - Precio fijo en COP por plan.
+  - Wompi reemplaza a Stripe. El borrador de Stripe nunca se subió y se eliminó.
+- **Cambio:**
+  - Sección «Planes» en la página de inicio (datos del superadmin y comparación completa).
+  - Página «Mi plan»: uso, fecha de vencimiento, renovar o cambiar de plan con Wompi Web Checkout, historial de pagos y consulta del pago al volver de Wompi.
+  - Pestaña «Cobros (Wompi)» en el superadmin: las cuatro llaves, comprobadas con Wompi y con los secretos cifrados; URL de eventos y guía.
+  - Los eventos firmados activan un mes de plan, o lo suman a la fecha de fin si se renueva temprano.
+  - El cron avisa 5 días antes y, si el plan vence, pasa la cuenta al plan gratis sin borrar nada.
+  - Los precios iniciales de los planes ahora están en COP (Emprende 159.000, Escala 359.000 y Pro 799.000), en la migración 074, que aún no se había subido.
+  - Migraciones: PG 049; MySQL 075 y 076.
+  - Guía: [COBROS-WOMPI.md](COBROS-WOMPI.md).
+- **Comprobado (local, MariaDB aislada, Wompi simulado):**
+  - `billing` 28 (nueva).
+  - También pasan `plans` 20, `admin` 39, `coupons` 34, `meta-capi` 29, `orders` 37, `wompi-payments` 41, `wompi-connection` 29, `store-tracking` 16, `landing-lifecycle` 21, `store-brand` 24, `quantity-offers` 11, `kit-builder` 17 y `landing-stock` 31.
+  - En el navegador: la página de inicio con precios en pesos, «Mi plan» con el aviso de vencimiento y la pestaña de Wompi.
+- **No comprobado:** la cuenta real de Wompi de Tinbana.
+- **Datos reales:** ninguno.
+- **Siguiente paso:**
+  1. Subir.
+  2. Conectar las llaves de prueba y la URL de eventos, y pagar un plan con datos de prueba.
+  3. Pasar a producción.
 
 ### Plantilla para la próxima actualización
 

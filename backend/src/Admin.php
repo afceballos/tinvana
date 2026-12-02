@@ -14,6 +14,8 @@ final class Admin {
   if($actor['role']!=='superadmin')throw new HttpError(404,'Ruta no encontrada.');
   if(!in_array($method,['GET','HEAD'],true))Auth::limit('admin-write:'.$actor['id'],120,600);
   if($path==='/api/admin/summary'&&$method==='GET')return self::summary();
+  // Tinbana's Wompi account for plan billing (secrets encrypted; never returned).
+  if($path==='/api/admin/billing'){if($method==='GET')return Billing::adminView();if($method==='PUT'){$b=Api::body();$r=Billing::save($b);self::log($actor,null,($b['remove']??false)===true?'billing_wompi_disconnected':'billing_wompi_updated',['environment'=>$r['wompi']['environment']]);return $r;}}
   if($path==='/api/admin/users'&&$method==='GET')return self::users($_GET);
   if(preg_match('~^/api/admin/users/([^/]+)$~',$path,$m)){
    if($method==='GET')return self::user($m[1]);
@@ -160,7 +162,7 @@ final class Admin {
  private static function savePlan(array $actor,?string $id,array $b): array {
   $name=trim((string)($b['name']??''));if($name===''||mb_strlen($name)>80)throw new HttpError(422,'El plan necesita un nombre de hasta 80 caracteres.');
   $description=mb_substr(trim((string)($b['description']??'')),0,1000);
-  $price=$b['price']??null;if($price!==null&&(!is_int($price)||$price<0||$price>1000000000))throw new HttpError(422,'Precio inválido. Usa un valor entero en pesos, o déjalo vacío.');
+  $price=$b['price']??null;if($price!==null&&(!is_int($price)||$price<0||$price>1000000000))throw new HttpError(422,'Precio inválido. Usa un valor entero en la moneda del plan, o déjalo vacío.');
   $currency=strtoupper((string)($b['currency']??'COP'));if(!preg_match('/^[A-Z]{3}$/D',$currency))throw new HttpError(422,'Moneda inválida.');
   $period=(string)($b['period']??'month');if(!in_array($period,self::PERIODS,true))throw new HttpError(422,'Periodo inválido.');
   $highlights=array_values(array_filter(array_map(fn($h)=>is_string($h)?mb_substr(trim($h),0,120):'',is_array($b['highlights']??null)?array_slice($b['highlights'],0,12):[]),fn($h)=>$h!==''));

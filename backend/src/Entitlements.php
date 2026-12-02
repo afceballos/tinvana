@@ -23,7 +23,13 @@ final class Entitlements {
   'whatsapp'=>'Ventas por WhatsApp con IA',
   'whatsapp_ai'=>'Agente de IA en WhatsApp',
   'payments'=>'Pagos en línea con Wompi',
+  'offers'=>'Ofertas por cantidad y «Arma tu kit»',
+  'coupons'=>'Cupones de descuento',
+  'meta_capi'=>'API de Conversiones de Meta',
+  'white_label'=>'Landings sin «Hecho con Tinbana»',
  ];
+ /** Features that stay off unless a plan or override turns them on (accounts without a plan keep today's behaviour). */
+ public const DEFAULT_OFF=['white_label'];
  public const LIMITS=[
   'landings'=>'Landings creadas',
   'published_landings'=>'Landings publicadas a la vez',
@@ -36,7 +42,7 @@ final class Entitlements {
  /** Keeps only known keys: features as booleans, limits as non-negative integers or null (unlimited). */
  public static function clean(mixed $value,bool $complete=false): array {
   $v=is_array($value)?$value:[];$features=[];$limits=[];
-  foreach(self::FEATURES as $k=>$_){$f=$v['features'][$k]??null;if(is_bool($f))$features[$k]=$f;elseif($complete)$features[$k]=true;}
+  foreach(self::FEATURES as $k=>$_){$f=$v['features'][$k]??null;if(is_bool($f))$features[$k]=$f;elseif($complete)$features[$k]=!in_array($k,self::DEFAULT_OFF,true);}
   foreach(self::LIMITS as $k=>$_){
    if(!is_array($v['limits']??null)||!array_key_exists($k,$v['limits'])){if($complete)$limits[$k]=null;continue;}
    $l=$v['limits'][$k];if($l===null){$limits[$k]=null;continue;}
@@ -94,6 +100,12 @@ final class Entitlements {
  }
  /** Shape sent to the panel with the session. */
  public static function view(string $owner): array {
-  $e=self::of($owner);return ['plan'=>$e['plan'],'features'=>$e['features'],'limits'=>$e['limits'],'usage'=>self::usage($owner)];
+  $e=self::of($owner);return ['plan'=>$e['plan'],'features'=>$e['features'],'limits'=>$e['limits'],'usage'=>self::usage($owner),'unlock'=>self::unlock($e['features'])];
+ }
+ /** For each feature the account lacks: the first active plan (by order) that includes it, to show «Disponible desde …». */
+ public static function unlock(array $features): array {
+  $off=array_keys(array_filter($features,fn($v)=>$v!==true));if(!$off)return [];$base=self::defaults()['features'];$out=[];
+  foreach(Database::all('SELECT name,features FROM plans WHERE active=1 ORDER BY sort_order,name') as $p){$f=array_replace($base,self::clean(['features'=>json_decode((string)$p['features'],true)])['features']);foreach($off as $k)if(!isset($out[$k])&&($f[$k]??false)===true)$out[$k]=$p['name'];}
+  return $out;
  }
 }

@@ -30,7 +30,7 @@ final class MetaCapi {
   if(is_string($c['token']??null)&&$c['token']!==''){try{$token=Crypto::decrypt($c['token'],'meta-capi:'.$owner);}catch(\Throwable){$token='';}}
   return ['pixel'=>is_string($s['metaPixel']??null)?$s['metaPixel']:'','token'=>$token,'testCode'=>is_string($c['testCode']??null)?$c['testCode']:''];
  }
- public static function active(string $owner):bool {$c=self::config($owner);return $c['pixel']!==''&&$c['token']!=='';}
+ public static function active(string $owner):bool {if(!Entitlements::allows($owner,'meta_capi'))return false;$c=self::config($owner);return $c['pixel']!==''&&$c['token']!=='';}
 
  public static function view(string $owner):array {
   $c=self::config($owner);$n=fn(string $status)=>(int)(Database::one('SELECT count(*) AS n FROM meta_events WHERE user_id=? AND status=?',[$owner,$status])['n']??0);

@@ -7,6 +7,8 @@ final class Api {
  public static function integrationView(array $r): array {return ['id'=>$r['id'],'name'=>$r['name'],'configured'=>true,'created_at'=>$r['created_at'],'updated_at'=>$r['updated_at']];}
  public static function handle(string $path,string $method): array {
   if($path==='/api/auth/session'&&$method==='GET'){$user=null;if(isset($_SESSION['user_id'])){try{$user=Auth::user();}catch(HttpError $e){if($e->status!==401)throw $e;unset($_SESSION['user_id'],$_SESSION['session_version']);session_regenerate_id(true);$_SESSION['csrf']=bin2hex(random_bytes(32));}}return ['user'=>$user?$user+['access'=>Entitlements::view($user['id'])]:null,'csrf'=>$_SESSION['csrf']];}
+  // Public pricing (home page): active plans only, nothing private.
+  if($path==='/api/public/plans'&&$method==='GET'){header('Cache-Control: public, max-age=300');return Billing::publicPlans();}
   if(!in_array($method,['GET','HEAD'],true))Auth::csrf();
   if($path==='/api/auth/login'&&$method==='POST')return Auth::login(self::body());
   if($method==='POST'){
@@ -20,13 +22,17 @@ final class Api {
   if(str_starts_with($path,'/api/admin/'))return Admin::handle($u,$path,$method);
   if(str_starts_with($path,'/api/whatsapp/'))return WhatsAppApi::handle($owner,$path,$method);
   if($path==='/api/access'&&$method==='GET')return Entitlements::view($owner);
+  // «Mi plan»: never behind a feature, so a locked account can always see and pay its plan.
+  if($path==='/api/billing'&&$method==='GET')return Billing::view($owner);
+  if($path==='/api/billing/checkout'&&$method==='POST'){Auth::limit('billing:'.$owner,20,600);return Billing::checkout($owner,self::body());}
+  if($path==='/api/billing/verify'&&$method==='GET'){Auth::limit('billing-verify:'.$owner,60,600);return Billing::verify($owner,(string)($_GET['ref']??''));}
   if($path==='/api/notifications'&&$method==='GET')return Notifications::feed($owner,$_GET);
   if($path==='/api/notifications/read'&&$method==='POST')return Notifications::markRead($owner,self::body());
   if($path==='/api/notifications/settings'){if($method==='GET')return Notifications::view($owner);if($method==='PUT'){Auth::limit('notification-settings:'.$owner,30,600);return Notifications::save($owner,self::body());}}
   // Plan features, enforced for the whole module here; the panel only hides what this would refuse. [pattern, feature, writes only]
   foreach([['~^/api/orders/[^/]+/dropi~','dropi_orders',false],['~^/api/orders~','orders',false],['~^/api/pending~','orders',false],['~^/api/landings/[^/]+/ai$~','ai',false],['~^/api/ai/~','ai',true],
-   ['~^/api/integrations/[^/]+/(products|categories)$~','catalog',false],['~^/api/webhook-settings$~','ghl',true],['~^/api/mail-settings~','mail',true],['~^/api/profile/store$~','store',false],['~^/api/wompi/~','payments',false],['~^/api/store/tracking~','landings',true],['~^/api/coupons~','landings',true],
-   ['~^/api/landings/[^/]+/(publish)$~','publish',false],['~^/api/landings/~','landings',true],['~^/api/builder-templates$~','landings',true],['~^/api/products/[^/]+/(landing|offers)$~','landings',true]] as [$pattern,$feature,$writes])
+   ['~^/api/integrations/[^/]+/(products|categories)$~','catalog',false],['~^/api/webhook-settings$~','ghl',true],['~^/api/mail-settings~','mail',true],['~^/api/profile/store$~','store',false],['~^/api/wompi/~','payments',false],['~^/api/store/tracking/meta-capi~','meta_capi',true],['~^/api/store/tracking~','landings',true],['~^/api/coupons~','coupons',true],
+   ['~^/api/landings/[^/]+/(publish)$~','publish',false],['~^/api/landings/~','landings',true],['~^/api/builder-templates$~','landings',true],['~^/api/products/[^/]+/offers$~','offers',true],['~^/api/products/[^/]+/(landing|offers)$~','landings',true]] as [$pattern,$feature,$writes])
    if(preg_match($pattern,$path)&&(!$writes||!in_array($method,['GET','HEAD'],true))){Entitlements::require($owner,$feature);break;}
   if(preg_match('~^/api/products/([^/]+)/offers$~',$path,$m)){
    if($method==='GET')return ProductOffers::view($owner,$m[1]);

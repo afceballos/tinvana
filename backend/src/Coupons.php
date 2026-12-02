@@ -94,7 +94,7 @@ final class Coupons {
 
  /** The store has at least one active coupon that could apply to this landing (the form shows the coupon field). */
  public static function offered(array $r): bool {
-  if(empty($r['user_id']))return false;
+  if(empty($r['user_id'])||!Entitlements::allows((string)$r['user_id'],'coupons'))return false;
   foreach(Database::all('SELECT settings FROM coupons WHERE user_id=? AND active=?',[$r['user_id'],1]) as $row){
    $s=json_decode((string)$row['settings'],true)?:[];
    if(self::forProduct($s,$r)&&(empty($s['ends_at'])||strtotime($s['ends_at'])>time()))return true;
@@ -117,7 +117,7 @@ final class Coupons {
   */
  public static function find(array $r,string $raw,bool $lock=false): array {
   $code=self::code($raw);$none=new HttpError(422,'El cupón «'.mb_substr(trim($raw),0,30).'» no existe o ya no está disponible.');
-  if($code===null||empty($r['user_id']))throw $none;
+  if($code===null||empty($r['user_id'])||!Entitlements::allows((string)$r['user_id'],'coupons'))throw $none;
   $row=Database::one('SELECT * FROM coupons WHERE user_id=? AND code=?'.($lock?' FOR UPDATE':''),[$r['user_id'],$code]);
   if(!$row||!(int)$row['active'])throw $none;
   $s=json_decode((string)$row['settings'],true)?:[];
@@ -140,6 +140,7 @@ final class Coupons {
   */
  public static function apply(array $r,array &$data,array $b,int $quantity,string $phone): ?array {
   $raw=$b['coupon']??'';if(!is_string($raw)||trim($raw)==='')return null;
+  if(!Entitlements::allows((string)$r['user_id'],'coupons'))return null;
   // A repeated send of an order already saved (same request id) gets that order back: its coupon was already counted.
   if(Database::one('SELECT id FROM leads WHERE landing_page_id=? AND idempotency_key=?',[$r['id'],(string)($b['idempotency_key']??'')]))return null;
   $c=self::find($r,$raw);

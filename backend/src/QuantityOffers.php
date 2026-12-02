@@ -11,6 +11,7 @@ namespace App;
 final class QuantityOffers {
  /** Active tiers of the landing's product within its validity and the landing's maximum quantity, or null. */
  public static function forLanding(array $r): ?array {
+  if(!empty($r['user_id'])&&!Entitlements::allows((string)$r['user_id'],'offers'))return null;
   $c=$r['content'];$o=$c['commerce'];
   if(($o['quantityOffers']??false)!==true||!$o['quantityEnabled']||empty($r['selected_product_id'])||empty($r['user_id'])||Kits::block($c))return null;
   $row=Database::one('SELECT version,settings FROM product_offers WHERE selected_product_id=? AND user_id=?',[$r['selected_product_id'],$r['user_id']]);if(!$row)return null;

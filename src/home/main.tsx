@@ -5,6 +5,7 @@ import {createRoot} from 'react-dom/client';
 import {OrigamiScene} from '../OrigamiScene';
 import {ChatDemo} from './ChatDemo';
 import {Calculator} from './Calculator';
+import {Pricing} from './Pricing';
 import {buildFacets,facetPointer} from './facets';
 import {initCursor} from './cursor';
 
@@ -45,6 +46,7 @@ createRoot(birdHost).render(<OrigamiScene area={hero} tilt={1.6}/>);
 const phone=$('.phone');const chat=$('#chat-demo')!;
 const chatHost=document.createElement('div');chat.replaceWith(chatHost);createRoot(chatHost).render(<ChatDemo phone={phone}/>);
 createRoot($('#calc')!).render(<Calculator/>);
+const pricingHost=$('#pricing');if(pricingHost)createRoot(pricingHost).render(<Pricing/>);
 
 /* ---------- Facets ---------- */
 const facetHosts=$$('[data-facets]');facetHosts.forEach((h,i)=>buildFacets(h,7+i*13,innerWidth<700?14:30));

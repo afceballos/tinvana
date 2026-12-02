@@ -64,3 +64,15 @@ if(($argv[1]??'')==='payment-expire')echo Support::json(App\Payments::expire(20)
 if(($argv[1]??'')==='meta-work')echo Support::json(App\MetaCapi::work(50));
 if(($argv[1]??'')==='meta-events')echo Support::json(array_map(fn($e)=>['status'=>$e['status'],'event_id'=>$e['event_id'],'attempts'=>(int)$e['attempts'],'last_error'=>$e['last_error'],'payload'=>json_decode((string)$e['payload'],true)],Database::all('SELECT * FROM meta_events WHERE user_id=? ORDER BY created_at',[$fixture['owner']])));
 if(($argv[1]??'')==='meta-due')Database::query("UPDATE meta_events SET next_attempt_at=now() WHERE user_id=? AND status='pending'",[$fixture['owner']]);
+// Plans (tests/plans.mjs): assign a plan by name to the fixture owner, or remove it.
+if(($argv[1]??'')==='set-plan'){$p=Database::one('SELECT id FROM plans WHERE name=?',[$argv[2]??'']);Database::query('UPDATE users SET plan_id=?,plan_expires_at=NULL WHERE id=?',[$p['id']??null,$fixture['owner']]);echo $p?'ok':'none';}
+if(($argv[1]??'')==='plans')echo Support::json(Database::all('SELECT name,price,currency,period,is_default,active,features,limits FROM plans ORDER BY sort_order,name'));
+// The admin suite empties plans; the plans suite runs the seed migration again (it only adds missing plans).
+if(($argv[1]??'')==='seed-plans')Database::connection()->exec(file_get_contents(dirname(__DIR__).(Database::driver()==='mysql'?'/mysql/migrations/074_tinbana_plans.sql':'/migrations/048_tinbana_plans.sql')));
+// Billing (tests/billing.mjs): Wompi billing settings, payments and the fixture accounts' plan fields back to clean.
+if(($argv[1]??'')==='billing-reset'){Database::query("DELETE FROM app_settings WHERE setting_key='billing_wompi'");Database::query('DELETE FROM billing_payments WHERE user_id IN (?,?)',[$fixture['owner'],$fixture['otherOwner']]);Database::query('UPDATE users SET plan_id=NULL,plan_expires_at=NULL,billing_status=NULL,plan_reminded_at=NULL WHERE id IN (?,?)',[$fixture['owner'],$fixture['otherOwner']]);Database::query("DELETE FROM notifications WHERE user_id=? AND kind='plan'",[$fixture['owner']]);}
+if(($argv[1]??'')==='billing-user')echo Support::json(Database::one('SELECT u.plan_id,u.plan_expires_at,u.billing_status,u.plan_reminded_at,p.name AS plan FROM users u LEFT JOIN plans p ON p.id=u.plan_id WHERE u.id=?',[$fixture['owner']]));
+// Moves the fixture owner's paid plan end to N days from now (negative: already lapsed).
+if(($argv[1]??'')==='billing-expire-in')Database::query('UPDATE users SET plan_expires_at=? WHERE id=?',[Database::timestamp(gmdate('c',time()+(int)($argv[2]??0)*86400+60)),$fixture['owner']]);
+if(($argv[1]??'')==='billing-work')echo Support::json(\App\Billing::work(50));
+if(($argv[1]??'')==='billing-notes')echo Support::json(Database::all("SELECT title FROM notifications WHERE user_id=? AND kind='plan' ORDER BY created_at",[$fixture['owner']]));

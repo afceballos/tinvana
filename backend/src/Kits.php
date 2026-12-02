@@ -36,7 +36,7 @@ final class Kits {
   * Returns the kit summary stored in the order, or null when the landing has no kit.
   */
  public static function apply(array $r,array &$data,array $b,int $quantity): ?array {
-  $block=self::block($r['content']);if(!$block)return null;
+  $block=self::block($r['content']);if(!$block||(!empty($r['user_id'])&&!Entitlements::allows((string)$r['user_id'],'offers')))return null;
   $raw=$b['kit']??null;if(is_string($raw))$raw=json_decode($raw,true);
   if(!is_array($raw)||!is_string($raw['size']??null)||!is_array($raw['pieces']??null))throw new HttpError(422,'Arma tu kit antes de enviar el pedido: elige el tamaño y las piezas.');
   if($quantity!==1)throw new HttpError(422,'Se pide un kit por pedido.');

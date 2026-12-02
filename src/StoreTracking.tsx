@@ -3,6 +3,7 @@ import type {ReactNode} from 'react';
 import {api} from './api';
 import {Icon} from './ui';
 import {useFeedbackState} from './Notifications';
+import {useAllowed,PlanLock} from './access';
 import './store-tracking.css';
 
 // Store-wide pixels (Meta, Google Analytics 4, Google Ads, Tag Manager), domain verification and the Meta Conversions
@@ -105,8 +106,8 @@ function MetaCapiCard({capi,onChange,pixelReady}:{capi:Capi;onChange:(c:Capi)=>v
 export function StoreTrackingFields(){
  const [value,setValue]=useState<Tracking|null>(null);const [saved,setSaved]=useState<Tracking>(empty);const [capi,setCapi]=useState<Capi|null>(null);
  const [open,setOpen]=useState(false);const [tab,setTab]=useState<Platform>('meta');const [busy,setBusy]=useState(false);
- const [error,setError]=useFeedbackState('error');const [,setNotice]=useFeedbackState('success');const dialog=useRef<HTMLDialogElement>(null);
- useEffect(()=>{api<{tracking:Tracking}>('/api/store/tracking').then(r=>{setValue(r.tracking);setSaved(r.tracking);}).catch(e=>setError(e.message));api<{capi:Capi}>('/api/store/tracking/meta-capi').then(r=>setCapi(r.capi)).catch(()=>{});},[setError]);
+ const [error,setError]=useFeedbackState('error');const [,setNotice]=useFeedbackState('success');const dialog=useRef<HTMLDialogElement>(null);const canCapi=useAllowed('meta_capi');
+ useEffect(()=>{api<{tracking:Tracking}>('/api/store/tracking').then(r=>{setValue(r.tracking);setSaved(r.tracking);}).catch(e=>setError(e.message));if(canCapi)api<{capi:Capi}>('/api/store/tracking/meta-capi').then(r=>setCapi(r.capi)).catch(()=>{});},[setError,canCapi]);
  useEffect(()=>{const d=dialog.current;if(!d)return;if(open&&!d.open)d.showModal();if(!open&&d.open)d.close();},[open]);
  if(!value)return <p className="small muted">{error||'Cargando píxeles…'}</p>;
  const dirty=keys.some(k=>clean(k,value[k])!==saved[k]);const invalid=keys.filter(k=>stateOf(k,value[k])==='bad');
@@ -127,7 +128,7 @@ export function StoreTrackingFields(){
      <p className="stp-intro">{tab==='meta'?'Facebook e Instagram. Enviamos solos la visita (PageView y ViewContent), la apertura del formulario (InitiateCheckout) y la compra (Purchase).':'Analytics, Ads, Tag Manager y Search Console. Enviamos la visita, el inicio de compra (begin_checkout) y la compra (purchase), y la conversión de Ads si pones su etiqueta.'}</p>
      <div className="stp-cards">
       {cards[tab].slice(0,1).map(c=><CardBox key={c.id} card={c} value={value} onChange={(k,v)=>setValue({...value,[k]:v})}/>)}
-      {tab==='meta'&&capi&&<MetaCapiCard capi={capi} onChange={setCapi} pixelReady={saved.metaPixel!==''}/>}
+      {tab==='meta'&&(canCapi?capi&&<MetaCapiCard capi={capi} onChange={setCapi} pixelReady={saved.metaPixel!==''}/>:<section className="stp-card"><header><span className="stp-card-icon"><Icon name="send"/></span><div><h3>API de Conversiones</h3><p>Envía la compra también desde el servidor para que Meta no pierda ventas.</p></div></header><PlanLock feature="meta_capi"/></section>)}
       {cards[tab].slice(1).map(c=><CardBox key={c.id} card={c} value={value} onChange={(k,v)=>setValue({...value,[k]:v})}/>)}
      </div>
     </div>
