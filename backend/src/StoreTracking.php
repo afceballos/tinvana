@@ -21,20 +21,18 @@ final class StoreTracking {
  ];
  private const UPPER=['ga4','googleAds','gtm'];
 
- public static function view(string $owner): array { return ['tracking'=>self::settings($owner)]; }
+ /** Functions take a store id (Stores): each store has its own pixels. */
+ public static function view(string $store): array { return ['tracking'=>self::settings($store)]; }
 
- public static function settings(string $owner): array {
-  $row=Database::one('SELECT settings FROM store_tracking WHERE user_id=?',[$owner]);
-  $saved=$row?json_decode((string)$row['settings'],true):[];$s=self::DEFAULTS;
+ public static function settings(string $store): array {
+  $saved=Stores::tracking($store);$s=self::DEFAULTS;
   foreach(self::DEFAULTS as $k=>$_)if(is_string($saved[$k]??null))$s[$k]=$saved[$k];return $s;
  }
 
- public static function save(string $owner,array $body): array {
-  // The Conversions API token (MetaCapi) lives in the same row: keep it.
-  $s=self::validate($body);$row=Database::one('SELECT settings FROM store_tracking WHERE user_id=?',[$owner]);$old=$row?json_decode((string)$row['settings'],true):[];$value=Support::json(is_array($old['metaCapi']??null)?$s+['metaCapi'=>$old['metaCapi']]:$s);
-  if(Database::one('SELECT user_id FROM store_tracking WHERE user_id=?',[$owner]))Database::query('UPDATE store_tracking SET settings=?::jsonb,updated_at=now() WHERE user_id=?',[$value,$owner]);
-  else Database::query('INSERT INTO store_tracking(user_id,settings) VALUES(?,?::jsonb)',[$owner,$value]);
-  return ['tracking'=>$s,'message'=>'Píxeles guardados. Se aplican a todas tus landings publicadas.'];
+ public static function save(string $store,array $body): array {
+  // The Conversions API token (MetaCapi) lives in the same settings: keep it.
+  $s=self::validate($body);$old=Stores::tracking($store);Stores::saveTracking($store,is_array($old['metaCapi']??null)?$s+['metaCapi'=>$old['metaCapi']]:$s);
+  return ['tracking'=>$s,'message'=>'Píxeles guardados. Se aplican a todas las landings publicadas de esta tienda.'];
  }
 
  public static function validate(array $body): array {
@@ -80,7 +78,7 @@ final class StoreTracking {
   * Nothing in previews: the store's own checks must not count as visits or sales.
   */
  public static function head(array $landing,array $content,bool $preview): string {
-  if($preview||empty($landing['user_id']))return '';$s=self::settings((string)$landing['user_id']);$e=fn($v)=>Support::escape($v);$html='';
+  if($preview||empty($landing['user_id']))return '';$s=self::settings(Stores::of($landing));$e=fn($v)=>Support::escape($v);$html='';
   if($s['metaVerify']!=='')$html.='<meta name="facebook-domain-verification" content="'.$e($s['metaVerify']).'">';
   if($s['googleVerify']!=='')$html.='<meta name="google-site-verification" content="'.$e($s['googleVerify']).'">';
   if($s['metaPixel']===''&&$s['ga4']===''&&$s['googleAds']===''&&$s['gtm']==='')return $html;

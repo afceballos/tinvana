@@ -42,7 +42,7 @@ final class Auth {
   session_regenerate_id(true);$_SESSION['user_id']=$u['id'];$_SESSION['session_version']=(int)$u['session_version'];$_SESSION['csrf']=bin2hex(random_bytes(32));
   Database::query('UPDATE users SET last_login_at=now() WHERE id=?',[$u['id']]);
   if(password_needs_rehash($hash,PASSWORD_DEFAULT))Database::query('UPDATE users SET password_hash=?,updated_at=now() WHERE id=?',[password_hash($pass,PASSWORD_DEFAULT),$u['id']]);
-  $user=self::user();return ['user'=>$user+['access'=>Entitlements::view($user['id'])],'csrf'=>$_SESSION['csrf']];
+  unset($_SESSION['store_id']);$user=self::user();return ['user'=>$user+['access'=>Entitlements::view($user['id']),'stores'=>Stores::session($user['id'])],'csrf'=>$_SESSION['csrf']];
  }
  public static function logout(): void { $_SESSION=[];session_destroy();setcookie(session_name(),'', ['expires'=>time()-3600,'path'=>'/','secure'=>Support::env('SESSION_SECURE')==='true','httponly'=>true,'samesite'=>Support::env('SESSION_SAMESITE','Lax')]); }
 }

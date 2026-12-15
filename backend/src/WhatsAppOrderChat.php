@@ -71,7 +71,7 @@ final class WhatsAppOrderChat {
   }
   // Wompi phase 3: an order waiting for its online payment shows its payment link (written by the server).
   $pay=Payments::retryUrl($o);
-  self::send($owner,$c,OrderLookup::text($o).($ask?"\n\n".self::ASK_CONFIRM:($pay!==null?"\n\nTu pedido espera el pago en línea. Puedes pagarlo aquí: ".$pay:"\n\nConsúltalo cuando quieras: ".OrderLookup::url($owner,Orders::displayNumber($o)))));
+  self::send($owner,$c,OrderLookup::text($o).($ask?"\n\n".self::ASK_CONFIRM:($pay!==null?"\n\nTu pedido espera el pago en línea. Puedes pagarlo aquí: ".$pay:"\n\nConsúltalo cuando quieras: ".OrderLookup::url(Stores::of($o),Orders::displayNumber($o)))));
   return true;
  }
  /** A question about «my order»: the only recent order, or the list to choose from; null when the phone has none. */

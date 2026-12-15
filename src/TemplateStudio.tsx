@@ -1,4 +1,5 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
+import {StoreScope} from './Stores';
 import {MediaPickerButton} from './MediaLibrary';
 import {forgetStoreBrand} from './HeaderEditor';
 import {api} from './api';
@@ -104,6 +105,7 @@ export function TemplateStudio(){
  async function save(event:React.FormEvent){event.preventDefault();setBusy(true);try{const r=await api<{settings:Visual;brand?:StoreBrand}>('/api/template-settings',{method:'PUT',body:JSON.stringify({primaryColor:value!.primaryColor,backgroundColor:value!.backgroundColor,buttonText:value!.buttonText,whatsapp:value!.whatsapp,theme:value!.theme,font:value!.font,share:value!.share,brand})});setSaved(r.settings&&r.settings.theme?{...value!,...r.settings}:value);if(r.brand){setBrand(r.brand);setSavedBrand(r.brand);}forgetStoreBrand();setNotice('Plantilla guardada.');setError('');}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
  return <form className="ts" onSubmit={save}>
   <div className="section-heading"><div><span className="eyebrow">DISEÑO COMPARTIDO</span><h1>Tu plantilla de landings</h1></div></div>
+  <StoreScope what="Plantilla de marca"/>
   <p className="muted">Tu logo aparece solo en el menú de todas tus landings. Los colores y el estilo se copian al crear nuevas landings; para las que ya tienes, usa «Aplicar a mis landings». Cada página se puede seguir ajustando en su editor.</p>
   <div className="ts-layout">
    <div className="ts-controls">

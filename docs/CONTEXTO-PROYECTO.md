@@ -1515,6 +1515,42 @@ Hitos anteriores agrupados por funcionalidad; no se asignan fechas precisas que 
   2. Conectar las llaves de prueba y la URL de eventos, y pagar un plan con datos de prueba.
   3. Pasar a producción.
 
+### 2026-12-14 · Multi tienda («Marca y vitrina»)
+- **Pedido del usuario:** «arranquemos con multi tienda». Eligió el alcance «Marca y vitrina».
+- **Cambio:**
+  - Una cuenta puede tener varias tiendas, según el límite «Tiendas» del plan: Arranque 1, Emprende 1, Escala 3 y Pro 8.
+  - **De cada tienda:** nombre, subdominio, plantilla de marca, píxeles y API de Conversiones, y Wompi.
+  - **Pertenecen a una tienda:** las landings y sus pedidos.
+  - **Siguen siendo de la cuenta:** Dropi, productos, WhatsApp, IA, cupones y avisos.
+  - **Panel:**
+    - selector de tienda en el menú lateral;
+    - página «Mis tiendas»;
+    - selector «Tienda» en el editor;
+    - filtro por tienda en «Pedidos»;
+    - aviso de tienda en Plantilla, Wompi y Dirección;
+    - uso de tiendas en «Mi plan».
+  - La tienda principal tiene el id del usuario, así que los datos existentes quedan en ella.
+  - **Migraciones:** MySQL 077 a 086; PG 050.
+  - **Guía:** [MULTI-TIENDA.md](MULTI-TIENDA.md).
+- **Comprobado (local, MariaDB aislada, Wompi simulado):**
+  - `stores` 37 (nueva).
+  - Batería completa: pasan `npm test` 108, `php run` 110, `builder`, `dropi-block`, `product-list`, `delivery-ui`, `orders` 37, `store-router` 20, `store-tracking` 16, `store-brand` 24, `wompi-connection` 29, `wompi-payments` 41, `wompi-whatsapp` 11, `own-products` 29, `coupons` 34, `meta-capi` 29, `plans` 20, `billing` 28, `landing-lifecycle` 21, `quantity-offers` 11 y `kit-builder` 17.
+  - Además, capturas sin ventana de «Mis tiendas», el selector, «Pedidos» y el editor.
+- **Fallos que ya existían antes de este cambio** (se comprobó con el código anterior):
+  - `builder-http` («duplicate prevention retained»).
+  - `gallery`, `visual` y `geography` (esperas de la interfaz; geography en «Los Angeles»).
+  - `header` y `brand`: dependen de `.tools/demo-runtime.json`, que apunta a un túnel que ya no existe.
+- **Limitaciones:**
+  - Un producto solo puede estar en una tienda, porque tiene una sola landing.
+  - Las consultas recibidas, Pendientes y los eventos de Wompi del panel no se separan por tienda.
+  - Las páginas legales son de Tinbana, no de cada tienda.
+- **No comprobado:** el hosting.
+- **Datos reales:** ninguno.
+- **Siguiente paso:**
+  1. Subir (cuando el usuario lo pida).
+  2. Probar una segunda tienda con subdominio en el hosting.
+  3. Multimoneda.
+
 ### Plantilla para la próxima actualización
 
 ```text

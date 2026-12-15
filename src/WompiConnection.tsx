@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'react';
+import {StoreScope} from './Stores';
 import {useSearchParams} from 'react-router-dom';
 import {api,post} from './api';
 import {useFeedbackState} from './Notifications';
@@ -29,6 +30,7 @@ export function WompiConnection(){
  if(!view)return <InlineLoading title="Cargando la conexión con Wompi"/>;
  const a=view.account,showForm=!a||editing;
  return <>
+  <StoreScope what="Cuenta de Wompi"/>
   <p className="muted">Conecta tu propia cuenta de Wompi para cobrar en línea: tarjeta, PSE, Nequi y más. El dinero llega directo a tu cuenta de Wompi; Tinbana guarda tus llaves cifradas y nunca las muestra.</p>
   {params.get('pago')==='prueba'&&a&&<p className="wompi-return" role="status"><Icon name="clock"/><span>Volviste del pago de prueba. Wompi avisa el resultado en segundos; pulsa «Actualizar» para verlo abajo. La página de regreso no confirma el pago: solo cuenta el aviso firmado de Wompi.</span></p>}
   {a&&<section className="panel narrow webhook-current wa-account">

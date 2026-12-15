@@ -82,6 +82,8 @@ final class Media {
    foreach(Database::all('SELECT product_data FROM leads WHERE user_id=? AND product_data::text ~ ?',[$owner,$pattern]) as $row)$mark($row['product_data'],'Conservada en una consulta recibida.');
    foreach(Database::all("SELECT original_data FROM selected_products WHERE user_id=? AND source='own' AND original_data::text ~ ?",[$owner,$pattern]) as $row)$mark($row['original_data'],'En uso en un producto propio.');
    $settings=Database::one('SELECT settings FROM template_settings WHERE user_id=?',[$owner]);if($settings)$mark($settings['settings'],'En uso en una plantilla guardada.');
+   // Multi-store: each store's brand template (logo) also keeps its images.
+   foreach(Database::all('SELECT template FROM stores WHERE user_id=? AND template IS NOT NULL',[$owner]) as $row)$mark((string)$row['template'],'En uso como logo de una de tus tiendas.');
    $deleted=[];$blocked=[];
    foreach($assets as $asset){
     if(isset($used[$asset['id']])){$blocked[]=['id'=>$asset['id'],'name'=>self::item($asset)['name'],'reason'=>$used[$asset['id']]];continue;}

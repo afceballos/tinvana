@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import {StoreScope} from './Stores';
 import {Icon} from './ui';
 import {api} from './api';
 import {useFeedbackState} from './Notifications';
@@ -26,6 +27,7 @@ export function StoreAddress({store,onSaved}:{store:StoreInfo;onSaved:(store:Sto
     catch(e){error((e as Error).message);}finally{setBusy(false);}
   }
   return <section className="panel store-card webhook-current" aria-labelledby="store-card-title">
+    <StoreScope what="Dirección"/>
     <div className="webhook-head"><span className="webhook-logo" aria-hidden="true"><Icon name="globe"/></span><div><span className="eyebrow">Dirección de tus landings</span><h2 id="store-card-title">Tu tienda</h2></div><span className={'webhook-state '+(saved?'on':'off')}>{saved?'Activa':'Sin subdominio'}</span></div>
     {saved&&base&&<div className="webhook-url"><Icon name="link"/><code>{saved}.{base}</code></div>}
     {!base?<p className="muted">El subdominio de tienda estará disponible cuando el sitio use su dominio público.</p>:<form className="store-form" onSubmit={e=>{e.preventDefault();void save();}}>

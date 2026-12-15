@@ -35,6 +35,7 @@ final class Entitlements {
   'published_landings'=>'Landings publicadas a la vez',
   'products'=>'Productos seleccionados',
   'integrations'=>'Integraciones Dropi',
+  'stores'=>'Tiendas',
   'whatsapp_ai_conversations'=>'Conversaciones de WhatsApp atendidas por IA al mes',
  ];
  private static array $cache=[];
@@ -84,7 +85,7 @@ final class Entitlements {
  public static function usage(string $owner): array {
   $n=fn(string $sql)=>(int)(Database::one($sql,[$owner])['total']??0);
   return ['landings'=>$n('SELECT count(*) AS total FROM landing_pages WHERE user_id=?'),'published_landings'=>$n("SELECT count(*) AS total FROM landing_pages WHERE user_id=? AND status='published'"),
-   'products'=>$n('SELECT count(*) AS total FROM selected_products WHERE user_id=?'),'integrations'=>$n('SELECT count(*) AS total FROM integrations WHERE user_id=?'),
+   'products'=>$n('SELECT count(*) AS total FROM selected_products WHERE user_id=?'),'integrations'=>$n('SELECT count(*) AS total FROM integrations WHERE user_id=?'),'stores'=>max(1,$n('SELECT count(*) AS total FROM stores WHERE user_id=?')),
    'whatsapp_ai_conversations'=>self::aiConversationsThisMonth($owner)];
  }
  /** Conversations the WhatsApp agent answered during the current calendar month (Colombia time). */

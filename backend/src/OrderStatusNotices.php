@@ -81,7 +81,7 @@ final class OrderStatusNotices {
  public static function values(array $order,string $state,array $d,string $store): array {
   $c=json_decode((string)$order['customer'],true)?:[];$p=json_decode((string)$order['product_data'],true)?:[];$ref=Orders::displayNumber($order);
   return ['nombre'=>trim((string)($c['first_name']??''))?:'cliente','pedido'=>$ref,'estado'=>self::phrase($state,$d),'guia'=>trim((string)($d['guide']??''))?:'por asignar',
-   'transportadora'=>trim((string)($d['carrier']??''))?:'la transportadora','seguimiento'=>!empty($order['order_number'])?OrderLookup::url((string)$order['user_id'],(string)$order['order_number']):'',
+   'transportadora'=>trim((string)($d['carrier']??''))?:'la transportadora','seguimiento'=>!empty($order['order_number'])?OrderLookup::url(Stores::of($order),(string)$order['order_number']):'',
    'producto'=>(string)($p['product_name']??'tu producto'),'tienda'=>$store];
  }
  /** Free text sent inside the 24-hour window. */

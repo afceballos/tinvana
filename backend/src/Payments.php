@@ -17,14 +17,14 @@ final class Payments {
  private const BASE='/^tb-[a-f0-9]{16}$/D';
 
  /** Connected Wompi account usable for this owner's landings, or null. */
- public static function account(string $owner): ?array {
+ public static function account(string $owner,string $store): ?array {
   if($owner===''||!Entitlements::allows($owner,'payments'))return null;
-  $a=WompiAccount::ofUser($owner);return $a&&$a['status']==='connected'?$a:null;
+  $a=WompiAccount::ofStore($store);return $a&&$a['status']==='connected'?$a:null;
  }
  /** Effective mode of a landing: its setting when online payment is possible, otherwise cash on delivery. */
  public static function mode(array $r): string {
   $mode=$r['content']['commerce']['paymentMode']??'cod';if(!in_array($mode,self::MODES,true))$mode='cod';
-  return $mode!=='cod'&&self::account((string)($r['user_id']??''))?$mode:'cod';
+  return $mode!=='cod'&&self::account((string)($r['user_id']??''),Stores::of($r))?$mode:'cod';
  }
  /** Online order still waiting for an approved payment (it cannot be confirmed meanwhile). */
  public static function awaiting(array $o): bool {return ($o['payment_method']??'cod')==='online'&&($o['payment_status']??'')!=='paid';}
@@ -34,7 +34,7 @@ final class Payments {
  public static function choice(array $r,bool $preview): string {
   $mode=$preview?(($r['content']['commerce']['paymentMode']??'cod')):self::mode($r);if($mode==='cod'||!in_array($mode,self::MODES,true))return '';
   $pct=self::discountPercent($r['content']);$off=$pct>0?' · '.$pct.' % de descuento':'';
-  $a=$preview?null:self::account((string)($r['user_id']??''));$methods=$a?(json_decode((string)($a['payment_methods']??'[]'),true)?:[]):['CARD','PSE','NEQUI'];
+  $a=$preview?null:self::account((string)($r['user_id']??''),Stores::of($r));$methods=$a?(json_decode((string)($a['payment_methods']??'[]'),true)?:[]):['CARD','PSE','NEQUI'];
   $online='<span><strong>Pagar en línea</strong><small>Tarjeta, PSE, Nequi y más'.$off.'</small>'.self::brands($methods).'</span>';
   if($mode==='online')return '<div class="pay-choice is-single" data-pay-discount="'.$pct.'"><input type="hidden" name="payment" value="online"><p class="pay-single"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18v12H3z M3 10h18 M7 15h4"/></svg>'.$online.'</p></div>';
   return '<fieldset class="pay-choice" data-pay-discount="'.$pct.'"><legend>¿Cómo quieres pagar?</legend>'
@@ -98,7 +98,7 @@ final class Payments {
  /** A new signed checkout attempt for a pending order: base-<n>. Returns the Wompi address. */
  public static function checkout(array $o,string $landingUrl): string {
   if($o['payment_status']!=='pending'||$o['sale_status']==='cancelled')throw new HttpError(409,$o['payment_status']==='paid'?'Este pedido ya está pagado.':'Este pedido ya no admite pagos.');
-  $a=WompiAccount::ofUser((string)$o['user_id']);if(!$a)throw new HttpError(409,'La tienda ya no tiene pagos en línea activos. Escríbele para completar tu pedido.');
+  $a=WompiAccount::ofStore(Stores::of($o));if(!$a)throw new HttpError(409,'La tienda ya no tiene pagos en línea activos. Escríbele para completar tu pedido.');
   $p=self::data($o);$n=(int)($p['attempts']??0)+1;if($n>20)throw new HttpError(429,'Demasiados intentos de pago para este pedido. Escríbele a la tienda.');
   $p['attempts']=$n;Database::query('UPDATE orders SET payment=?::jsonb,updated_at=now() WHERE id=?',[Support::json($p),$o['id']]);
   $c=json_decode((string)$o['customer'],true)?:[];$extra=[];
@@ -113,7 +113,7 @@ final class Payments {
  public static function status(array $o,string $slug): array {
   $p=self::data($o);$state=$o['payment_status']==='paid'?'paid':($o['payment_status']==='expired'||$o['sale_status']==='cancelled'?'closed':'pending');
   return ['status'=>$state,'declined'=>in_array($p['last_status']??'',['DECLINED','ERROR','VOIDED'],true),'amount'=>(float)($p['amount']??0),'currency'=>'COP','quantity'=>(int)$o['quantity'],
-   'order_number'=>$o['order_number'],'tracking_url'=>$o['order_number']?OrderLookup::url((string)$o['user_id'],(string)$o['order_number']):null,
+   'order_number'=>$o['order_number'],'tracking_url'=>$o['order_number']?OrderLookup::url(Stores::of($o),(string)$o['order_number']):null,
    'retry_url'=>$state==='pending'?'/p/'.$slug.'/pagar/'.$o['payment_reference']:null,'due_at'=>$o['payment_due_at'],
    'receipt'=>$state==='paid'?self::receipt($o,$p):null];
  }
@@ -175,7 +175,7 @@ final class Payments {
  public static function afterPaid(string $id): void {
   $o=Database::one('SELECT * FROM orders WHERE id=?',[$id]);if(!$o||$o['payment_status']!=='paid')return;
   $owner=(string)$o['user_id'];$p=self::data($o);$amount='$'.number_format((float)($p['amount']??0),0,',','.');$own=($o['fulfillment']??'dropi')==='own';
-  $a=WompiAccount::ofUser($owner);$auto=!$own&&$a&&(int)($a['auto_dropi']??0)===1&&Entitlements::allows($owner,'dropi_orders');
+  $a=WompiAccount::ofStore(Stores::of($o));$auto=!$own&&$a&&(int)($a['auto_dropi']??0)===1&&Entitlements::allows($owner,'dropi_orders');
   try{
    $c=self::conversationFor($o);$wa=WhatsAppAccount::ofUser($owner);
    if($c&&$wa&&Entitlements::allows($owner,'whatsapp')&&WhatsAppInbox::windowOpen($c['last_customer_at'])){
@@ -260,7 +260,7 @@ final class Payments {
 
  /** An approved transaction of any attempt of this order, asked to Wompi with the store's private key; null otherwise. */
  private static function reconcile(array $o): ?array {
-  $a=WompiAccount::ofUser((string)$o['user_id']);if(!$a)return null;$p=self::data($o);$base=Wompi::base((string)$a['environment']);
+  $a=WompiAccount::ofStore(Stores::of($o));if(!$a)return null;$p=self::data($o);$base=Wompi::base((string)$a['environment']);
   for($n=1;$n<=min(20,(int)($p['attempts']??0));$n++){
    [$s,$j]=Wompi::request($base,'GET','/transactions?reference='.rawurlencode($o['payment_reference'].'-'.$n),WompiAccount::privateKey($a));
    if($s!==200)continue;foreach((array)($j['data']??[]) as $t)if(is_array($t)&&($t['status']??'')==='APPROVED')return $t;

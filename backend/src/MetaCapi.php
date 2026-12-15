@@ -16,41 +16,37 @@ final class MetaCapi {
  private const MAX_ATTEMPTS=6;
  private const MAX_AGE=6*86400; // Meta refuses events older than 7 days
 
- private static function stored(string $owner):array {
-  $row=Database::one('SELECT settings FROM store_tracking WHERE user_id=?',[$owner]);$s=$row?json_decode((string)$row['settings'],true):[];return is_array($s)?$s:[];
- }
- private static function write(string $owner,array $settings):void {
-  $value=Support::json($settings);
-  if(Database::one('SELECT user_id FROM store_tracking WHERE user_id=?',[$owner]))Database::query('UPDATE store_tracking SET settings=?::jsonb,updated_at=now() WHERE user_id=?',[$value,$owner]);
-  else Database::query('INSERT INTO store_tracking(user_id,settings) VALUES(?,?::jsonb)',[$owner,$value]);
- }
+ // Each store has its own pixel and token (Stores::tracking). The token is encrypted with the store id as context (the
+ // primary store's id is the user's id, so tokens saved before multi-store still decrypt).
+ private static function stored(string $store):array {return Stores::tracking($store);}
+ private static function write(string $store,array $settings):void {Stores::saveTracking($store,$settings);}
  /** Pixel, decrypted token and test code; token '' when not configured or unreadable. */
- public static function config(string $owner):array {
-  $s=self::stored($owner);$c=is_array($s['metaCapi']??null)?$s['metaCapi']:[];$token='';
-  if(is_string($c['token']??null)&&$c['token']!==''){try{$token=Crypto::decrypt($c['token'],'meta-capi:'.$owner);}catch(\Throwable){$token='';}}
+ public static function config(string $store):array {
+  $s=self::stored($store);$c=is_array($s['metaCapi']??null)?$s['metaCapi']:[];$token='';
+  if(is_string($c['token']??null)&&$c['token']!==''){try{$token=Crypto::decrypt($c['token'],'meta-capi:'.$store);}catch(\Throwable){$token='';}}
   return ['pixel'=>is_string($s['metaPixel']??null)?$s['metaPixel']:'','token'=>$token,'testCode'=>is_string($c['testCode']??null)?$c['testCode']:''];
  }
- public static function active(string $owner):bool {if(!Entitlements::allows($owner,'meta_capi'))return false;$c=self::config($owner);return $c['pixel']!==''&&$c['token']!=='';}
+ public static function active(string $owner,string $store):bool {if(!Entitlements::allows($owner,'meta_capi'))return false;$c=self::config($store);return $c['pixel']!==''&&$c['token']!=='';}
 
- public static function view(string $owner):array {
-  $c=self::config($owner);$n=fn(string $status)=>(int)(Database::one('SELECT count(*) AS n FROM meta_events WHERE user_id=? AND status=?',[$owner,$status])['n']??0);
+ public static function view(string $owner,string $store):array {
+  $c=self::config($store);$n=fn(string $status)=>(int)(Database::one('SELECT count(*) AS n FROM meta_events WHERE user_id=? AND status=?',[$owner,$status])['n']??0);
   $last=Database::one("SELECT last_error,next_attempt_at FROM meta_events WHERE user_id=? AND status IN ('pending','failed') AND last_error IS NOT NULL ORDER BY next_attempt_at DESC LIMIT 1",[$owner]);
   $sent=Database::one("SELECT sent_at FROM meta_events WHERE user_id=? AND status='sent' ORDER BY sent_at DESC LIMIT 1",[$owner]);
   return ['capi'=>['configured'=>$c['token']!=='','pixel'=>$c['pixel']!=='','testCode'=>$c['testCode'],
    'stats'=>['sent'=>$n('sent'),'pending'=>$n('pending'),'waiting'=>$n('waiting'),'failed'=>$n('failed'),'lastSentAt'=>$sent&&($t=strtotime((string)$sent['sent_at']))?gmdate('c',$t):null,'lastError'=>$last['last_error']??null]]];
  }
  /** {token?: new token ('' keeps the saved one), testCode, remove?: true deletes the token}. */
- public static function save(string $owner,array $b):array {
-  $s=self::stored($owner);$c=is_array($s['metaCapi']??null)?$s['metaCapi']:[];
-  if(($b['remove']??false)===true){unset($s['metaCapi']);self::write($owner,$s);return self::view($owner)+['message'=>'API de Conversiones desconectada. El píxel del navegador sigue funcionando.'];}
+ public static function save(string $owner,string $store,array $b):array {
+  $s=self::stored($store);$c=is_array($s['metaCapi']??null)?$s['metaCapi']:[];
+  if(($b['remove']??false)===true){unset($s['metaCapi']);self::write($store,$s);return self::view($owner,$store)+['message'=>'API de Conversiones desconectada. El píxel del navegador sigue funcionando.'];}
   $token=$b['token']??'';if(!is_string($token))throw new HttpError(422,'Token inválido.');$token=trim($token);
-  if($token!==''){if(!preg_match('/^[A-Za-z0-9_-]{40,600}$/D',$token))throw new HttpError(422,'El token de la API de Conversiones no tiene el formato esperado. Cópialo completo desde el Administrador de eventos de Meta.');$c['token']=Crypto::encrypt($token,'meta-capi:'.$owner);}
+  if($token!==''){if(!preg_match('/^[A-Za-z0-9_-]{40,600}$/D',$token))throw new HttpError(422,'El token de la API de Conversiones no tiene el formato esperado. Cópialo completo desde el Administrador de eventos de Meta.');$c['token']=Crypto::encrypt($token,'meta-capi:'.$store);}
   elseif(!is_string($c['token']??null)||$c['token']==='')throw new HttpError(422,'Pega el token de acceso de la API de Conversiones.');
   $code=$b['testCode']??'';if(!is_string($code))throw new HttpError(422,'Código de prueba inválido.');$code=strtoupper(trim($code));
   if($code!==''&&!preg_match('/^TEST[A-Z0-9]{2,20}$/D',$code))throw new HttpError(422,'El código de eventos de prueba empieza por TEST (por ejemplo TEST12345).');
-  $c['testCode']=$code;$s['metaCapi']=$c;self::write($owner,$s);
-  $msg=self::config($owner)['pixel']===''?'Token guardado. Agrega también el ID del píxel de Meta para empezar a enviar eventos.':($code!==''?'Guardado. Mientras haya código de prueba, los eventos aparecen en «Eventos de prueba» de Meta y no cuentan para tus campañas.':'Guardado. Las compras se enviarán también desde el servidor.');
-  return self::view($owner)+['message'=>$msg];
+  $c['testCode']=$code;$s['metaCapi']=$c;self::write($store,$s);
+  $msg=self::config($store)['pixel']===''?'Token guardado. Agrega también el ID del píxel de Meta para empezar a enviar eventos.':($code!==''?'Guardado. Mientras haya código de prueba, los eventos aparecen en «Eventos de prueba» de Meta y no cuentan para tus campañas.':'Guardado. Las compras se enviarán también desde el servidor.');
+  return self::view($owner,$store)+['message'=>$msg];
  }
 
  private static function hash(string $v):?string {$v=trim($v);return $v===''?null:hash('sha256',$v);}
@@ -61,7 +57,7 @@ final class MetaCapi {
   * $v: Leads::validate() result. Nothing is queued when the store has no Conversions API.
   */
  public static function queue(array $landing,string $leadId,string $eventId,float $value,int $quantity,array $v,bool $waiting):void {
-  $owner=(string)$landing['user_id'];if($eventId===''||!self::active($owner))return;
+  $owner=(string)$landing['user_id'];$store=Stores::of($landing);if($eventId===''||!self::active($owner,$store))return;
   $p=is_array($landing['product_snapshot']??null)?$landing['product_snapshot']:[];$c=is_array($landing['content']??null)?$landing['content']:[];
   $id=(string)($p['id']??$landing['selected_product_id']??$landing['id']??'');$d=$v['delivery']??[];
   $user=array_filter(['em'=>[self::hash(strtolower((string)$v['email']))],'ph'=>[self::hash(preg_replace('/\D/','',(string)$v['phone']))],'fn'=>[self::hash(self::norm((string)$v['first']))],'ln'=>[self::hash(self::norm((string)$v['last']))],
@@ -69,7 +65,7 @@ final class MetaCapi {
    'client_ip_address'=>(string)($_SERVER['REMOTE_ADDR']??''),'client_user_agent'=>mb_substr((string)($_SERVER['HTTP_USER_AGENT']??''),0,512),
    'fbp'=>is_string($_COOKIE['_fbp']??null)&&preg_match('/^fb\.[0-9]\.[0-9]+\.[0-9]+$/',$_COOKIE['_fbp'])?$_COOKIE['_fbp']:'','fbc'=>is_string($_COOKIE['_fbc']??null)&&preg_match('/^fb\.[0-9]\.[0-9]+\.[A-Za-z0-9_-]+$/',$_COOKIE['_fbc'])?$_COOKIE['_fbc']:''],
    fn($x)=>is_array($x)?$x[0]!==null:$x!=='');
-  $url=Store::landingUrl((string)($landing['published_slug']??$landing['slug']??''),Store::subdomainOf($owner));
+  $url=Store::landingUrl((string)($landing['published_slug']??$landing['slug']??''),Store::subdomainOf($store));
   $payload=['event_name'=>'Purchase','event_time'=>$waiting?null:time(),'event_id'=>$eventId,'action_source'=>'website','event_source_url'=>$url,'user_data'=>$user,
    'custom_data'=>['currency'=>'COP','value'=>round($value,2),'content_ids'=>[$id],'content_type'=>'product','content_name'=>(string)($c['title']??''),'num_items'=>$quantity]];
   Database::query("INSERT INTO meta_events(id,user_id,lead_id,event_name,event_id,status,payload) VALUES(?,?,?,?,?,?,?::jsonb) ON CONFLICT(user_id,event_name,event_id) DO NOTHING",[Support::uuid(),$owner,$leadId,'Purchase',$eventId,$waiting?'waiting':'pending',Support::json($payload)]);
@@ -99,7 +95,7 @@ final class MetaCapi {
  public static function work(int $max=20):array {
   $out=['sent'=>0,'retry'=>0,'failed'=>0,'skipped'=>0];
   foreach(Database::all("SELECT * FROM meta_events WHERE status='pending' AND next_attempt_at<=now() ORDER BY next_attempt_at LIMIT ".max(1,min(100,$max))) as $e){
-   $c=self::config((string)$e['user_id']);$p=json_decode((string)$e['payload'],true);
+   $c=self::config(Stores::ofLead($e['lead_id']??null)??(string)$e['user_id']);$p=json_decode((string)$e['payload'],true);
    if($c['pixel']===''||$c['token']===''||!is_array($p)){Database::query("UPDATE meta_events SET status='skipped',payload=NULL,last_error=? WHERE id=?",['La tienda ya no tiene configurada la API de Conversiones.',$e['id']]);$out['skipped']++;continue;}
    if(time()-(int)($p['event_time']??time())>self::MAX_AGE){Database::query("UPDATE meta_events SET status='failed',payload=NULL,last_error=? WHERE id=?",['El evento tiene más de 7 días: Meta ya no lo acepta.',$e['id']]);$out['failed']++;continue;}
    try{$r=self::post($c,[$p]);}catch(\Throwable $x){$r=['status'=>0,'json'=>null,'errno'=>-1];}
@@ -115,8 +111,8 @@ final class MetaCapi {
   return $out;
  }
  /** «Enviar evento de prueba»: a PageView with the store's test code, to check the token and pixel in Meta. */
- public static function test(string $owner):array {
-  $c=self::config($owner);
+ public static function test(string $store):array {
+  $c=self::config($store);
   if($c['pixel']===''||$c['token']==='')throw new HttpError(422,'Guarda primero el ID del píxel de Meta y el token de la API de Conversiones.');
   if($c['testCode']==='')throw new HttpError(422,'Agrega el código de eventos de prueba (lo ves en Meta → Administrador de eventos → Probar eventos) para que la prueba no cuente en tus campañas.');
   $event=['event_name'=>'PageView','event_time'=>time(),'event_id'=>'tb-test-'.bin2hex(random_bytes(6)),'action_source'=>'website','event_source_url'=>rtrim(Support::env('APP_URL'),'/').'/','user_data'=>['client_ip_address'=>(string)($_SERVER['REMOTE_ADDR']??''),'client_user_agent'=>mb_substr((string)($_SERVER['HTTP_USER_AGENT']??''),0,512)]];

@@ -22,7 +22,7 @@ final class WhatsAppChatOrder {
   return $r?Landing::published($r):null;
  }
  /** Public address of the product's published landing, to share when the customer wants to see the product. */
- public static function url(array $landing): string {return Store::landingUrl((string)($landing['published_slug']?:$landing['slug']),Store::subdomainOf((string)$landing['user_id']));}
+ public static function url(array $landing): string {return Store::landingUrl((string)($landing['published_slug']?:$landing['slug']),Store::subdomainOf(Stores::of($landing)));}
  /** Price as the agent may say it: the landing price, or «desde» the cheapest available variant. */
  public static function priceText(array $landing): ?string {
   $r=Landing::decode($landing);$c=$r['content'];$prices=[];

@@ -12,7 +12,8 @@ Estado: creados en local el 2026-12-01 a partir del documento «Planes Tinbana»
   - quitar «Hecho con Tinbana».
 - Los planes se crean **sin predeterminado**: ninguna cuenta cambia hasta que el superadmin le asigne uno.
 - Se crean con una **migración automática**, solo si no existe ya un plan con el mismo nombre. Después se editan desde el superadmin.
-- Siguientes temas: multi tienda, multimoneda y plataformas distintas a Dropi.
+- Multi tienda: hecha en local el 2026-12-14 (límite «Tiendas» por plan; ver [MULTI-TIENDA.md](MULTI-TIENDA.md)).
+- Siguientes temas: multimoneda y plataformas distintas a Dropi.
 
 ## Los cuatro planes
 
@@ -40,7 +41,7 @@ Algunos límites del documento no existen todavía. Mientras tanto se usa el má
 | Límite del documento | Qué se usa hoy |
 |---|---|
 | «30 pedidos confirmados» de Arranque | Límite de **30 conversaciones atendidas por la IA al mes** |
-| «Tiendas» (1, 3 y 8) | Límite de **cuentas de Dropi conectadas**, hasta que exista multi tienda |
+| «Tiendas» (1, 3 y 8) | Límite **«Tiendas»** desde el 2026-12-14 (Arranque 1, Emprende 1, Escala 3, Pro 8; migración 086/050). El límite de cuentas de Dropi conectadas sigue igual |
 
 **Escala y Pro** solo se diferencian de Emprende por las landings ilimitadas y el número de cuentas de Dropi. Sus funciones propias aparecen en los textos del plan como «Próximamente».
 
@@ -85,4 +86,5 @@ Algunos límites del documento no existen todavía. Mientras tanto se usa el má
 - [x] Cobro mensual con la cuenta de Wompi de Tinbana, implementado en local el 2026-12-02 (ver [COBROS-WOMPI.md](COBROS-WOMPI.md)). Faltan la prueba de 14 días, el cupo de Fundadores y los afiliados.
 - [ ] Conteo real de «pedidos confirmados» por mes.
 - [ ] Varios usuarios por cuenta y píxel de TikTok.
-- [ ] Multi tienda, multimoneda y plataformas distintas a Dropi (siguiente bloque).
+- [x] Multi tienda (local, 2026-12-14; falta desplegar).
+- [ ] Multimoneda y plataformas distintas a Dropi (siguiente bloque).

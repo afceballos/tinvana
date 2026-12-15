@@ -8,7 +8,7 @@ final class Leads {
   return ['source'=>$own?'own':'dropi','product_id'=>$p['id'],'product_name'=>$c['title'],'dropi_product_name'=>$own?null:$p['name'],
    'sku'=>$p['sku']??null,'dropi_price'=>$own?null:($p['price']??null),'public_price'=>$c['publicPrice'],
    'inflated_price'=>$c['publicPrice'],'image'=>$c['images'][0]??null,
-   'landing_url'=>Store::landingUrl((string)($landing['published_slug']??$r['slug']),isset($landing['user_id'])?Store::subdomainOf((string)$landing['user_id']):null),
+   'landing_url'=>Store::landingUrl((string)($landing['published_slug']??$r['slug']),isset($landing['user_id'])?Store::subdomainOf(Stores::of($landing)):null),
    'quantity'=>$quantity,'unit_price'=>$c['publicPrice'],'total'=>$c['publicPrice']===null?null:round($c['publicPrice']*$quantity,2),
    'dropi_id'=>$own?null:$p['id'],'category'=>array_values(array_filter(array_column($p['categories']??[],'name'))),
    'tags'=>[$own?'own-product-lead':'dropi-product-lead','product-'.$p['id']]];
@@ -60,13 +60,13 @@ final class Leads {
    $db->commit();$o=Database::one('SELECT * FROM orders WHERE lead_id=? AND user_id=?',[$lead['id'],$r['user_id']]);$number=$o['order_number']??null;
    // Online: the buyer goes to Wompi now (a repeated submit gets a new attempt of the same pending order).
    if($chat===null&&$o&&$o['payment_method']==='online'){
-    $back=Store::landingUrl((string)($landing['published_slug']??$r['slug']),Store::subdomainOf((string)$r['user_id']));$p=json_decode((string)$o['payment'],true)?:[];
+    $back=Store::landingUrl((string)($landing['published_slug']??$r['slug']),Store::subdomainOf(Stores::of($r)));$p=json_decode((string)$o['payment'],true)?:[];
     return ['saved'=>true,'order_number'=>$number,'payment'=>['checkout_url'=>Payments::checkout($o,$back),'amount'=>(float)($p['amount']??0),'currency'=>'COP','reference'=>$o['payment_reference']],'message'=>'Tu pedido quedó reservado. Te llevamos a Wompi para pagarlo.'];
    }
    if($chat!==null)return ['order_id'=>$o['id']??null,'order_number'=>$number];
    // Value of the goods for the store's pixels (Purchase); freight is left out.
    $value=isset($o['unit_price'])?round((float)$o['unit_price']*(int)$o['quantity'],2):null;
-   return ['saved'=>true,'order_number'=>$number,'purchase'=>['value'=>$value,'currency'=>'COP','quantity'=>(int)($o['quantity']??$quantity)],'tracking_url'=>$number?OrderLookup::url((string)$r['user_id'],$number):null,'whatsapp_confirmation'=>isset($whatsapp),'whatsapp'=>isset($whatsapp)&&$whatsapp['link']?$whatsapp:null,'delivery_status'=>$lead['status'],'message'=>$lead['status']==='delivered'?'Tu consulta fue guardada y enviada.':'Tu consulta fue guardada. El envío al equipo está pendiente.'];
+   return ['saved'=>true,'order_number'=>$number,'purchase'=>['value'=>$value,'currency'=>'COP','quantity'=>(int)($o['quantity']??$quantity)],'tracking_url'=>$number?OrderLookup::url(Stores::of($r),$number):null,'whatsapp_confirmation'=>isset($whatsapp),'whatsapp'=>isset($whatsapp)&&$whatsapp['link']?$whatsapp:null,'delivery_status'=>$lead['status'],'message'=>$lead['status']==='delivered'?'Tu consulta fue guardada y enviada.':'Tu consulta fue guardada. El envío al equipo está pendiente.'];
   }catch(\Throwable $e){$db->rollBack();throw $e;}
  }
  public static function deliver(int $limit=20,?callable $sender=null): array {

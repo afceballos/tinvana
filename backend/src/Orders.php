@@ -41,8 +41,10 @@ final class Orders {
   $fulfillment=($p['source']??'dropi')==='own'?'own':'dropi';
   // Phase A: a landing quantity offer travels as the order's offer snapshot (same shape as a quoted offer).
   $offer=is_array($p['quantity_offer']??null)?Support::json($p['quantity_offer']+['source'=>'landing']):null;
-  $r=Database::one('INSERT INTO orders(id,order_number,user_id,lead_id,source,fulfillment,customer,delivery_address,product_data,quantity,unit_price,shipping_price,variant_data,offer_snapshot) VALUES(?,?,?,?,?,?,?::jsonb,?::jsonb,?::jsonb,?,?,?,?::jsonb,?::jsonb) ON CONFLICT(lead_id) DO NOTHING RETURNING *',[
-   $id,self::newNumber(),$owner,$leadId,$source,$fulfillment,Support::json(array_intersect_key($lead,array_flip(['first_name','last_name','email','phone']))),$lead['delivery_address']??'{}',$lead['product_data'],max(1,min(100,(int)($p['quantity']??1))),$unit,$shipping,$variant?Support::json($variant):null,$offer
+  // Multi-store: the order belongs to the store of the landing it came from.
+  $store=Stores::ofLanding((string)$lead['landing_page_id'])??$owner;
+  $r=Database::one('INSERT INTO orders(id,order_number,user_id,store_id,lead_id,source,fulfillment,customer,delivery_address,product_data,quantity,unit_price,shipping_price,variant_data,offer_snapshot) VALUES(?,?,?,?,?,?,?,?::jsonb,?::jsonb,?::jsonb,?,?,?,?::jsonb,?::jsonb) ON CONFLICT(lead_id) DO NOTHING RETURNING *',[
+   $id,self::newNumber(),$owner,$store,$leadId,$source,$fulfillment,Support::json(array_intersect_key($lead,array_flip(['first_name','last_name','email','phone']))),$lead['delivery_address']??'{}',$lead['product_data'],max(1,min(100,(int)($p['quantity']??1))),$unit,$shipping,$variant?Support::json($variant):null,$offer
   ]);
   if($r)self::event($r,'created',['origin'=>$source,'lead_id'=>$leadId]+($source==='whatsapp'?['conversation_id'=>$p['conversation_id']??null]:[]),null);
   else $r=Database::one('SELECT * FROM orders WHERE lead_id=? AND user_id=?',[$leadId,$owner]);
@@ -80,6 +82,8 @@ final class Orders {
  public static function listing(string $owner,array $q): array {
   $status=$q['status']??'';if(!is_string($status)||!in_array($status,['','draft','confirmed','cancelled'],true))throw new HttpError(422,'Estado inválido.');
   $page=max(1,min(10000,(int)($q['page']??1)));$args=[$owner];$where='user_id=?';
+  // Multi-store: optional filter by one store of the account (default: every store).
+  $store=$q['store']??'';if($store!==''){if(!is_string($store))throw new HttpError(422,'Tienda inválida.');Stores::owned($owner,$store);$where.=' AND COALESCE(store_id,user_id)=?';$args[]=$store;}
   if($status!==''){$where.=' AND sale_status=?';$args[]=$status;}
   // Search by order number (TB-7KQ2-MX9P, with or without dashes) or a part of it.
   $q2=is_string($q['q']??null)?strtoupper(preg_replace('/[^a-z0-9]/i','',$q['q'])??''):'';if(str_starts_with($q2,'TB'))$q2=substr($q2,2);

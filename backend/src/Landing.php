@@ -30,12 +30,13 @@ final class Landing {
   return $out;
  }
  public static function slug(mixed $v): string { $v=Support::text($v,180);if(!preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/',$v))throw new HttpError(422,'El slug admite minúsculas, números y guiones.');return $v; }
- public static function create(array $p,string $owner): array {
-  $m=json_decode($p['mapped_data'],true);$settings=Database::one('SELECT settings FROM template_settings WHERE user_id=?',[$owner]);$visual=$settings?json_decode($settings['settings'],true):self::defaults();
+ /** New landing of a product, in the store the panel is working on (its brand template and header). */
+ public static function create(array $p,string $owner,?string $store=null): array {
+  $store??=Stores::current($owner);$template=Stores::template($store);$m=json_decode($p['mapped_data'],true);$visual=$template?:self::defaults();
   $name=iconv('UTF-8','ASCII//TRANSLIT//IGNORE',$m['name']);$slug=trim(strtolower(preg_replace('/[^a-zA-Z0-9]+/','-',$name?:'producto')),'-');$slug=substr($slug,0,120).'-'.$m['id'].'-'.substr(str_replace('-','',Support::uuid()),0,8);
   $images=array_values(array_filter(array_map([Product::class,'image'],$m['images']??[])));
-  $content=self::content(OwnProducts::landingStart($m,['title'=>$m['name'],'description'=>$m['description'],'publicPrice'=>null,'images'=>array_slice($images,0,30),'features'=>[],'seoTitle'=>$m['name'],'seoDescription'=>'','visual'=>$visual,'header'=>StoreBrand::header($owner)]));
-  return Database::one('INSERT INTO landing_pages(id,user_id,selected_product_id,slug,product_snapshot,content) VALUES(?,?,?,?,?::jsonb,?::jsonb) RETURNING *',[Support::uuid(),$owner,$p['id'],$slug,$p['mapped_data'],Support::json($content)]);
+  $content=self::content(OwnProducts::landingStart($m,['title'=>$m['name'],'description'=>$m['description'],'publicPrice'=>null,'images'=>array_slice($images,0,30),'features'=>[],'seoTitle'=>$m['name'],'seoDescription'=>'','visual'=>$visual,'header'=>StoreBrand::header($store)]));
+  return Database::one('INSERT INTO landing_pages(id,user_id,store_id,selected_product_id,slug,product_snapshot,content) VALUES(?,?,?,?,?,?::jsonb,?::jsonb) RETURNING *',[Support::uuid(),$owner,$store,$p['id'],$slug,$p['mapped_data'],Support::json($content)]);
  }
  public static function decode(array $r): array {unset($r['ai_brief']);foreach(['content','product_snapshot','published_content','published_product_snapshot'] as $key)if(isset($r[$key])&&is_string($r[$key]))$r[$key]=json_decode($r[$key],true);if(isset($r['content']))$r['content']=self::content(Media::rebase($r['content']));return $r;}
  public static function published(array $r):array {if(!empty($r['published_content']))$r['content']=$r['published_content'];if(!empty($r['published_product_snapshot']))$r['product_snapshot']=$r['published_product_snapshot'];if(!empty($r['published_slug']))$r['slug']=$r['published_slug'];return self::decode($r);}

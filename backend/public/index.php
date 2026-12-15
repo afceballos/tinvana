@@ -16,22 +16,22 @@ $api=str_starts_with($path,'/api/');
 $root=is_file(dirname(__DIR__).'/bootstrap.php')?dirname(__DIR__):dirname(__DIR__).'/tinvana';
 try {
  require $root.'/bootstrap.php';
- // <tienda>.<dominio de APP_URL>: cada usuario es una tienda y solo sirve sus propias landings publicadas bajo /p/<slug>.
+ // <tienda>.<dominio de APP_URL>: cada tienda (Stores) solo sirve sus propias landings publicadas bajo /p/<slug>.
  $storeBase=Store::base();$host=strtolower(explode(':',(string)($_SERVER['HTTP_HOST']??''))[0]);
  if($storeBase!==null&&str_ends_with($host,'.'.$storeBase)){
   $label=substr($host,0,-strlen('.'.$storeBase));
   if(!Store::isReserved($label)){
    $main=rtrim((string)Support::env('APP_URL'),'/');if(preg_match('~^https?://[^/]+$~',$main))header("Content-Security-Policy: default-src 'self'; img-src 'self' https: http: data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' ".$main."; form-action 'self'; frame-ancestors 'self'; base-uri 'none'");
-   $storeOwner=preg_match('/^[a-z0-9-]+$/',$label)?Store::owner($label):null;
-   if($storeOwner===null)throw new HttpError(404,'Tienda no encontrada.');
+   $storeSite=preg_match('/^[a-z0-9-]+$/',$label)?Store::find($label):null;
+   if($storeSite===null)throw new HttpError(404,'Tienda no encontrada.');
    if(preg_match('~^/p/([a-z0-9]+(?:-[a-z0-9]+)*)(?:/lead|/shipping|/stock|/coupon|/pago/tb-[a-f0-9]{16}|/pagar/tb-[a-f0-9]{16})?$~',$path,$mine)){
-    if(!Database::one("SELECT id FROM landing_pages WHERE COALESCE(published_slug,slug)=? AND user_id=? AND status='published'",[$mine[1],$storeOwner]))throw new HttpError(404,'Producto no encontrado.');
+    if(!Database::one("SELECT id FROM landing_pages WHERE COALESCE(published_slug,slug)=? AND user_id=? AND COALESCE(store_id,user_id)=? AND status='published'",[$mine[1],$storeSite['user_id'],$storeSite['id']]))throw new HttpError(404,'Producto no encontrado.');
    }elseif($path==='/')throw new HttpError(404,'Esta tienda aún no tiene página de inicio.');
   }
  }
  if(Support::env('APP_ENV')==='production')header('Strict-Transport-Security: max-age=31536000');
  if($path==='/sitemap.xml'){
-  header('Content-Type: application/xml; charset=utf-8');$rows=Database::all("SELECT COALESCE(l.published_slug,l.slug) AS slug,u.store_subdomain,l.published_at AS updated_at FROM landing_pages l JOIN users u ON u.id=l.user_id WHERE l.status='published' AND u.status='active'");echo '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';foreach($rows as $r)echo '<url><loc>'.Support::escape(Store::landingUrl((string)$r['slug'],$r['store_subdomain']??null)).'</loc><lastmod>'.gmdate('c',strtotime($r['updated_at'])).'</lastmod></url>';echo '</urlset>';exit;
+  header('Content-Type: application/xml; charset=utf-8');$rows=Database::all("SELECT COALESCE(l.published_slug,l.slug) AS slug,s.subdomain,l.published_at AS updated_at FROM landing_pages l JOIN users u ON u.id=l.user_id LEFT JOIN stores s ON s.id=COALESCE(l.store_id,l.user_id) WHERE l.status='published' AND u.status='active'");echo '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';foreach($rows as $r)echo '<url><loc>'.Support::escape(Store::landingUrl((string)$r['slug'],$r['subdomain']??null)).'</loc><lastmod>'.gmdate('c',strtotime($r['updated_at'])).'</lastmod></url>';echo '</urlset>';exit;
  }
  // Meta WhatsApp webhook: public, no session. Verify (GET) or store signed events and acknowledge before processing (POST).
  if($path==='/whatsapp/webhook'){
@@ -66,7 +66,7 @@ try {
   http_response_code($r['status']);echo $r['status']===200?'OK':'';exit;
  }
  // Buyer's order look-up by public number; on a store subdomain only that store's orders.
- if($path==='/pedido'){if(!in_array($method,['GET','HEAD'],true))throw new HttpError(405,'Use GET.');header('Content-Type: text/html; charset=utf-8');header('Cache-Control: no-store');header('X-Robots-Tag: noindex, nofollow');header('Referrer-Policy: no-referrer');echo App\OrderLookup::page(is_string($_GET['numero']??null)?$_GET['numero']:'',$storeOwner??null);exit;}
+ if($path==='/pedido'){if(!in_array($method,['GET','HEAD'],true))throw new HttpError(405,'Use GET.');header('Content-Type: text/html; charset=utf-8');header('Cache-Control: no-store');header('X-Robots-Tag: noindex, nofollow');header('Referrer-Policy: no-referrer');echo App\OrderLookup::page(is_string($_GET['numero']??null)?$_GET['numero']:'',$storeSite??null);exit;}
  // Public legal pages (privacy policy and terms), server-rendered without session.
  if($path==='/privacidad'||$path==='/terminos'){if(!in_array($method,['GET','HEAD'],true))throw new HttpError(405,'Use GET.');header('Content-Type: text/html; charset=utf-8');header('Cache-Control: public, max-age=3600');echo $path==='/privacidad'?App\LegalPages::privacy():App\LegalPages::terms();exit;}
  if($path==='/datos-geograficos'){if($method!=='GET')throw new HttpError(405,'Use GET.');header('Content-Type: text/html; charset=utf-8');echo App\GeographyAttribution::html();exit;}
@@ -113,7 +113,7 @@ try {
    if($method!=='GET'&&$method!=='HEAD')throw new HttpError(405,'Método no permitido.');Auth::limit('payment-ip:'.($_SERVER['REMOTE_ADDR']??''),120,3600);
    $o=App\Payments::byReference((string)$r['user_id'],(string)($m[3]?:$m[4]));if(!$o)throw new HttpError(404,'Pago no encontrado.');header('Cache-Control: no-store');header('Referrer-Policy: no-referrer');header('X-Robots-Tag: noindex, nofollow');
    if(!empty($m[3])){header('Content-Type: application/json; charset=utf-8');echo Support::json(App\Payments::status($o,$m[1]));exit;}
-   $url=App\Payments::checkout($o,App\Store::landingUrl($m[1],App\Store::subdomainOf((string)$r['user_id'])));header('Location: '.$url,true,303);exit;
+   $url=App\Payments::checkout($o,App\Store::landingUrl($m[1],App\Store::subdomainOf(App\Stores::of($r))));header('Location: '.$url,true,303);exit;
   }
   if(($m[2]??'')==='/coupon'){
    // «Aplicar» of the coupon field: tells whether the code applies to this landing. Limited per IP so codes cannot be guessed.
@@ -149,7 +149,7 @@ try {
  }
  // Public home of the main domain (store subdomains already answered 404 for "/" above).
  if($path==='/'){if(!in_array($method,['GET','HEAD'],true))throw new HttpError(405,'Use GET.');$file=__DIR__.'/app/home.html';if(!is_file($file))throw new HttpError(503,'Compila el frontend con npm run build.');header('Content-Type: text/html; charset=utf-8');header('Cache-Control: public, max-age=300');readfile($file);exit;}
- if(!preg_match('~^/(?:login|registro|verificar-correo|reenviar-verificacion|recuperar-contrasena|restablecer-contrasena|panel(?:/(?:pendientes|cupones|mi-plan|catalogo|integraciones|wompi|webhooks|ia|perfil|seguridad|productos(?:/nuevo|/[a-f0-9-]+/(?:ofertas|editar))?|archivos|plantilla|leads|correos|notificaciones|whatsapp(?:/(?:conexion|plantillas|confirmaciones|anuncios|agente|seguimientos|operacion|[a-f0-9-]+))?|pedidos(?:/[a-f0-9-]+)?|admin(?:/(?:planes|globales|cobros|ia|auditoria|cuentas/[a-f0-9-]+))?|landings/[a-f0-9-]+))?)?/?$~',$path))throw new HttpError(404,'Página no encontrada.');
+ if(!preg_match('~^/(?:login|registro|verificar-correo|reenviar-verificacion|recuperar-contrasena|restablecer-contrasena|panel(?:/(?:pendientes|cupones|mi-plan|tiendas|catalogo|integraciones|wompi|webhooks|ia|perfil|seguridad|productos(?:/nuevo|/[a-f0-9-]+/(?:ofertas|editar))?|archivos|plantilla|leads|correos|notificaciones|whatsapp(?:/(?:conexion|plantillas|confirmaciones|anuncios|agente|seguimientos|operacion|[a-f0-9-]+))?|pedidos(?:/[a-f0-9-]+)?|admin(?:/(?:planes|globales|cobros|ia|auditoria|cuentas/[a-f0-9-]+))?|landings/[a-f0-9-]+))?)?/?$~',$path))throw new HttpError(404,'Página no encontrada.');
  $file=__DIR__.'/app/index.html';if(!is_file($file))throw new HttpError(503,'Compila el frontend con npm run build.');readfile($file);
 }catch(HttpError $e){http_response_code($e->status);if($api||str_contains($_SERVER['CONTENT_TYPE']??'','application/json')){header('Content-Type: application/json; charset=utf-8');echo json_encode(['error'=>$e->getMessage()]+$e->details,JSON_UNESCAPED_UNICODE);}else tinvanaErrorPage($e->status,$e->getMessage());
 }catch(\PDOException $e){

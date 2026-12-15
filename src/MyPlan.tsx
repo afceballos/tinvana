@@ -12,7 +12,7 @@ import './my-plan.css';
 export type PublicPlan={id:string;name:string;description:string;price:number|null;currency:string;period:'free'|'month'|'year'|'once';highlights:string[];features:{key:string;label:string;on:boolean}[];limits:{key:string;label:string;value:number|null}[];payable:boolean};
 type Payment={reference:string;plan:string;amount:number;status:'approved'|'declined'|'error'|'voided';method:string|null;paid_at:string|null;plan_until:string|null;created_at:string};
 type Billing={status:string|null;expires_at:string|null;days_left:number|null;online:boolean;payments:Payment[]};
-const usageKeys:[string,string][]=[['published_landings','Landings publicadas'],['products','Productos'],['whatsapp_ai_conversations','Conversaciones con IA este mes'],['integrations','Cuentas de Dropi']];
+const usageKeys:[string,string][]=[['published_landings','Landings publicadas'],['products','Productos'],['whatsapp_ai_conversations','Conversaciones con IA este mes'],['integrations','Cuentas de Dropi'],['stores','Tiendas']];
 export const priceText=(p:PublicPlan)=>p.period==='free'||!p.price?'Gratis':new Intl.NumberFormat(p.currency==='USD'?'en-US':'es-CO',{style:'currency',currency:p.currency,maximumFractionDigits:0}).format(p.price);
 export const periodText=(p:PublicPlan)=>p.period==='month'?'al mes':p.period==='year'?'al año':p.period==='free'?'para siempre':'';
 const cop=(n:number)=>new Intl.NumberFormat('es-CO',{style:'currency',currency:'COP',maximumFractionDigits:0}).format(n);

@@ -28,17 +28,17 @@ check('landing without a store',Store::landingUrl('mi-slug',null)==='https://tin
 $mk=function(string $tag):string{$id=Support::uuid();Database::query('INSERT INTO users(id,email,password_hash,email_verified_at) VALUES(?,?,?,now())',[$id,'store-'.$tag.'-'.bin2hex(random_bytes(4)).'@example.test',password_hash('x'.bin2hex(random_bytes(6)),PASSWORD_DEFAULT)]);return $id;};
 $a=$mk('a');$b=$mk('b');
 try{
- check('new user has no store',Store::subdomainOf($a)===null&&Profile::view($a)['store']==['subdomain'=>null,'base'=>'tinbana.com','url'=>null]);
+ check('new user has no store',Store::subdomainOf($a)===null&&Profile::view($a)['store']==['subdomain'=>null,'base'=>'tinbana.com','url'=>null,'name'=>'Mi tienda']);
  $view=Store::save($a,['subdomain'=>'ana-test'])['store'];
- check('save returns the store in the profile',$view['subdomain']==='ana-test'&&$view['url']==='https://ana-test.tinbana.com'&&Store::subdomainOf($a)==='ana-test'&&Store::owner('ana-test')===$a);
+ check('save returns the store in the profile',$view['subdomain']==='ana-test'&&$view['url']==='https://ana-test.tinbana.com'&&Store::subdomainOf($a)==='ana-test'&&Store::find('ana-test')===['id'=>$a,'user_id'=>$a]);
  check('saving the same name again is allowed',Store::save($a,['subdomain'=>'ana-test'])['store']['subdomain']==='ana-test');
  rejects('same name for another user conflicts',fn()=>Store::save($b,['subdomain'=>'ana-test']),409);
  rejects('invalid name is refused',fn()=>Store::save($b,['subdomain'=>'Mi Tienda']));
  rejects('reserved name is refused',fn()=>Store::save($b,['subdomain'=>'www']));
  rejects('other fields are refused',fn()=>Store::save($b,['subdomain'=>'bea-test','email'=>'x@example.test']));
  check('refused saves changed nothing',Store::subdomainOf($b)===null);
- $duplicate=false;try{Database::query('UPDATE users SET store_subdomain=? WHERE id=?',['ana-test',$b]);}catch(PDOException $e){$duplicate=true;}check('database enforces unique store name',$duplicate);
- $badFormat=false;try{Database::query('UPDATE users SET store_subdomain=? WHERE id=?',['Mal Nombre',$b]);}catch(PDOException $e){$badFormat=true;}check('database refuses malformed store name',$badFormat);
+ $duplicate=false;try{Database::query('UPDATE stores SET subdomain=? WHERE id=?',['ana-test',$b]);}catch(PDOException $e){$duplicate=true;}check('database enforces unique store name',$duplicate);
+ $badFormat=false;try{Database::query('UPDATE stores SET subdomain=? WHERE id=?',['Mal Nombre',$b]);}catch(PDOException $e){$badFormat=true;}check('database refuses malformed store name',$badFormat);
  // Landing addresses follow the owner's store.
  $integration=Support::uuid();Database::query('INSERT INTO integrations(id,user_id,name,token_ciphertext) VALUES(?,?,?,?)',[$integration,$a,'Store fixture',Crypto::encrypt('non-production-test-token',$integration.':'.$a)]);
  $product=['id'=>9301,'name'=>'Producto tienda','description'=>'<p>Texto de prueba suficiente para publicar</p>','images'=>['https://example.test/9301.jpg'],'price'=>10000,'suggestedPrice'=>20000,'stock'=>5,'categories'=>[],'sku'=>'T9301'];
@@ -49,9 +49,9 @@ try{
  check('landing payload carries its store URL',Store::decorate($row)['public_url']==='https://ana-test.tinbana.com/p/'.$row['published_slug']);
  check('lead URL uses the owner store',Leads::productData($row)['landing_url']==='https://ana-test.tinbana.com/p/'.$row['published_slug']);
  Store::save($a,['subdomain'=>null]);
- check('clearing the store returns landings to the normal link',Store::subdomainOf($a)===null&&Leads::productData($row)['landing_url']==='https://tinbana.com/p/'.$row['published_slug']&&Store::owner('ana-test')===null);
+ check('clearing the store returns landings to the normal link',Store::subdomainOf($a)===null&&Leads::productData($row)['landing_url']==='https://tinbana.com/p/'.$row['published_slug']&&Store::find('ana-test')===null);
  check('a released name can be taken by another user',Store::save($b,['subdomain'=>'ana-test'])['store']['subdomain']==='ana-test');
  $_ENV['APP_URL']='http://127.0.0.1:8081';rejects('no store names without a public domain',fn()=>Store::save($a,['subdomain'=>'otra-tienda']));
  check('clearing still works without a public domain',Store::save($a,['subdomain'=>null])['store']['subdomain']===null);
-}finally{foreach([$a,$b] as $id)Database::query('DELETE FROM users WHERE id=?',[$id]);}
+}finally{foreach([$a,$b] as $id){Database::query('DELETE FROM landing_pages WHERE user_id=?',[$id]);Database::query('DELETE FROM users WHERE id=?',[$id]);}}
 echo "OK $passed checks\n";

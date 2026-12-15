@@ -6,7 +6,7 @@ final class Api {
  public static function owned(string $table,string $id,string $owner): array { if(!in_array($table,['integrations','selected_products','landing_pages','leads'],true)||!Support::isUuid($id))throw new HttpError(404,'Registro no encontrado.');$r=Database::one("SELECT * FROM $table WHERE id=? AND user_id=?",[$id,$owner]);if(!$r)throw new HttpError(404,'Registro no encontrado.');return $r; }
  public static function integrationView(array $r): array {return ['id'=>$r['id'],'name'=>$r['name'],'configured'=>true,'created_at'=>$r['created_at'],'updated_at'=>$r['updated_at']];}
  public static function handle(string $path,string $method): array {
-  if($path==='/api/auth/session'&&$method==='GET'){$user=null;if(isset($_SESSION['user_id'])){try{$user=Auth::user();}catch(HttpError $e){if($e->status!==401)throw $e;unset($_SESSION['user_id'],$_SESSION['session_version']);session_regenerate_id(true);$_SESSION['csrf']=bin2hex(random_bytes(32));}}return ['user'=>$user?$user+['access'=>Entitlements::view($user['id'])]:null,'csrf'=>$_SESSION['csrf']];}
+  if($path==='/api/auth/session'&&$method==='GET'){$user=null;if(isset($_SESSION['user_id'])){try{$user=Auth::user();}catch(HttpError $e){if($e->status!==401)throw $e;unset($_SESSION['user_id'],$_SESSION['session_version']);session_regenerate_id(true);$_SESSION['csrf']=bin2hex(random_bytes(32));}}return ['user'=>$user?$user+['access'=>Entitlements::view($user['id']),'stores'=>Stores::session($user['id'])]:null,'csrf'=>$_SESSION['csrf']];}
   // Public pricing (home page): active plans only, nothing private.
   if($path==='/api/public/plans'&&$method==='GET'){header('Cache-Control: public, max-age=300');return Billing::publicPlans();}
   if(!in_array($method,['GET','HEAD'],true))Auth::csrf();
@@ -22,6 +22,14 @@ final class Api {
   if(str_starts_with($path,'/api/admin/'))return Admin::handle($u,$path,$method);
   if(str_starts_with($path,'/api/whatsapp/'))return WhatsAppApi::handle($owner,$path,$method);
   if($path==='/api/access'&&$method==='GET')return Entitlements::view($owner);
+  // Multi-store: the account's stores and the one the panel works on (Stores). Never behind a feature.
+  if($path==='/api/stores'){if($method==='GET')return Stores::view($owner);if($method==='POST'){Auth::limit('stores:'.$owner,20,600);return Stores::create($owner,self::body());}}
+  if(preg_match('~^/api/stores/([^/]+)(/select)?$~',$path,$m)){
+   if($method==='POST'&&isset($m[2]))return Stores::select($owner,$m[1])+['session'=>Stores::session($owner)];
+   if($method==='PUT'&&!isset($m[2])){Auth::limit('stores:'.$owner,30,600);return Stores::update($owner,$m[1],self::body());}
+   if($method==='DELETE'&&!isset($m[2]))return Stores::remove($owner,$m[1])+['session'=>Stores::session($owner)];
+  }
+  $store=Stores::current($owner);
   // «Mi plan»: never behind a feature, so a locked account can always see and pay its plan.
   if($path==='/api/billing'&&$method==='GET')return Billing::view($owner);
   if($path==='/api/billing/checkout'&&$method==='POST'){Auth::limit('billing:'.$owner,20,600);return Billing::checkout($owner,self::body());}
@@ -57,19 +65,19 @@ final class Api {
   if($path==='/api/profile/tour'&&$method==='POST'){Database::query('UPDATE users SET tour_seen_at=COALESCE(tour_seen_at,now()) WHERE id=?',[$owner]);return ['ok'=>true];}
   if($path==='/api/profile/store'&&$method==='PUT')return ['profile'=>Store::save($owner,self::body())];
   if($path==='/api/wompi/account'){
-   if($method==='GET')return WompiAccount::view($owner);
-   if($method==='PUT'){Auth::limit('wompi-save:'.$owner,20,600);return WompiAccount::save($owner,self::body());}
-   if($method==='DELETE')return WompiAccount::delete($owner);
+   if($method==='GET')return WompiAccount::view($owner,$store);
+   if($method==='PUT'){Auth::limit('wompi-save:'.$owner,20,600);return WompiAccount::save($owner,$store,self::body());}
+   if($method==='DELETE')return WompiAccount::delete($owner,$store);
   }
-  if($path==='/api/wompi/account/settings'&&$method==='PUT')return WompiAccount::settings($owner,self::body());
-  if($path==='/api/wompi/account/test'&&$method==='POST'){Auth::limit('wompi-test:'.$owner,30,600);return WompiAccount::test($owner);}
-  if($path==='/api/wompi/account/test-payment'&&$method==='POST'){Auth::limit('wompi-test-payment:'.$owner,20,600);return WompiAccount::testPayment($owner);}
+  if($path==='/api/wompi/account/settings'&&$method==='PUT')return WompiAccount::settings($owner,$store,self::body());
+  if($path==='/api/wompi/account/test'&&$method==='POST'){Auth::limit('wompi-test:'.$owner,30,600);return WompiAccount::test($owner,$store);}
+  if($path==='/api/wompi/account/test-payment'&&$method==='POST'){Auth::limit('wompi-test-payment:'.$owner,20,600);return WompiAccount::testPayment($owner,$store);}
   // Coupons (Coupons): the store's discount codes for its landings.
   if($path==='/api/coupons'){if($method==='GET')return Coupons::listing($owner);if($method==='POST'){Auth::limit('coupons:'.$owner,60,600);return Coupons::save($owner,null,self::body());}}
   if(preg_match('~^/api/coupons/([^/]+)$~',$path,$m)){if($method==='PUT'){Auth::limit('coupons:'.$owner,60,600);return Coupons::save($owner,$m[1],self::body());}if($method==='DELETE')return Coupons::remove($owner,$m[1]);}
-  if($path==='/api/store/tracking/meta-capi'){if($method==='GET')return MetaCapi::view($owner);if($method==='PUT'){Auth::limit('meta-capi:'.$owner,20,600);return MetaCapi::save($owner,self::body());}}
-  if($path==='/api/store/tracking/meta-capi/test'&&$method==='POST'){Auth::limit('meta-capi-test:'.$owner,10,600);return MetaCapi::test($owner);}
-  if($path==='/api/store/tracking'){if($method==='GET')return StoreTracking::view($owner);if($method==='PUT'){Auth::limit('store-tracking:'.$owner,30,600);return StoreTracking::save($owner,self::body());}}
+  if($path==='/api/store/tracking/meta-capi'){if($method==='GET')return MetaCapi::view($owner,$store);if($method==='PUT'){Auth::limit('meta-capi:'.$owner,20,600);return MetaCapi::save($owner,$store,self::body());}}
+  if($path==='/api/store/tracking/meta-capi/test'&&$method==='POST'){Auth::limit('meta-capi-test:'.$owner,10,600);return MetaCapi::test($store);}
+  if($path==='/api/store/tracking'){if($method==='GET')return StoreTracking::view($store);if($method==='PUT'){Auth::limit('store-tracking:'.$owner,30,600);return StoreTracking::save($store,self::body());}}
   // Stage 6C: «Pendientes» (read-only list, reviewed marks and the menu counter).
   if($path==='/api/pending'&&$method==='GET')return Pending::view($owner);
   if($path==='/api/pending/count'&&$method==='GET')return Pending::count($owner);
@@ -121,7 +129,7 @@ final class Api {
   if($path==='/api/products/own'&&$method==='POST')return OwnProducts::create($owner,self::body());
   if(preg_match('~^/api/products/([^/]+)/own$~',$path,$m)){if($method==='GET')return ['product'=>OwnProducts::form(OwnProducts::owned($owner,$m[1]))];if($method==='PUT')return OwnProducts::update($owner,$m[1],self::body());}
   if($path==='/api/products'){
-   if($method==='GET'){$rows=Database::all('SELECT p.*,l.id AS landing_id,COALESCE(l.published_slug,l.slug) AS slug,l.status AS publication_status,l.archived_at AS landing_archived_at,(SELECT count(*) FROM leads x WHERE x.landing_page_id=l.id) AS landing_leads FROM selected_products p LEFT JOIN landing_pages l ON l.selected_product_id=p.id WHERE p.user_id=? ORDER BY p.created_at DESC',[$owner]);$store=Store::subdomainOf($owner);foreach($rows as &$p){$p['product']=json_decode($p['mapped_data'],true);$p['public_url']=$p['publication_status']==='published'?Store::landingUrl((string)$p['slug'],$store):null;unset($p['original_data'],$p['mapped_data']);}return ['products'=>$rows];}
+   if($method==='GET'){$rows=Database::all('SELECT p.*,l.id AS landing_id,COALESCE(l.published_slug,l.slug) AS slug,l.status AS publication_status,l.archived_at AS landing_archived_at,(SELECT count(*) FROM leads x WHERE x.landing_page_id=l.id) AS landing_leads FROM selected_products p LEFT JOIN landing_pages l ON l.selected_product_id=p.id WHERE p.user_id=? AND (l.id IS NULL OR COALESCE(l.store_id,l.user_id)=?) ORDER BY p.created_at DESC',[$owner,$store]);$sub=Store::subdomainOf($store);foreach($rows as &$p){$p['product']=json_decode($p['mapped_data'],true);$p['public_url']=$p['publication_status']==='published'?Store::landingUrl((string)$p['slug'],$sub):null;unset($p['original_data'],$p['mapped_data']);}return ['products'=>$rows];}
    if($method==='POST'){
     Entitlements::require($owner,'catalog');$b=self::body();$integration=self::owned('integrations',(string)($b['integration_id']??''),$owner);$id=(string)($b['dropi_id']??'');if(!preg_match('/^[1-9][0-9]{0,17}$/',$id))throw new HttpError(422,'ID de producto inválido.');
     $raw=null;foreach($_SESSION['catalog_pages'][$integration['id']]??[] as $page)if($page['at']>time()-900)foreach($page['objects'] as $p)if((string)$p['id']===$id)$raw=$p;
@@ -134,7 +142,7 @@ final class Api {
   if(preg_match('~^/api/products/([^/]+)(?:/(landing|refresh))?$~',$path,$m)){
    $p=self::owned('selected_products',$m[1],$owner);$action=$m[2]??'';
    if($method==='DELETE'&&$action===''){if(Database::one('SELECT id FROM landing_pages WHERE selected_product_id=?',[$p['id']]))throw new HttpError(409,'El producto tiene una landing. Conserva su selección para mantener el historial.');Database::query('DELETE FROM selected_products WHERE id=? AND user_id=?',[$p['id'],$owner]);return ['ok'=>true];}
-   if($method==='POST'&&$action==='landing'){$r=Database::one('SELECT * FROM landing_pages WHERE selected_product_id=? AND user_id=?',[$p['id'],$owner]);if(!$r){Entitlements::ensureRoom($owner,'landings');$r=Landing::create($p,$owner);}return ['landing'=>Landing::decode($r)];}
+   if($method==='POST'&&$action==='landing'){$r=Database::one('SELECT * FROM landing_pages WHERE selected_product_id=? AND user_id=?',[$p['id'],$owner]);if(!$r){Entitlements::ensureRoom($owner,'landings');$r=Landing::create($p,$owner,$store);}return ['landing'=>Landing::decode($r)];}
    if($method==='POST'&&$action==='refresh'){
     if(OwnProducts::isOwn($p))throw new HttpError(409,'Este producto es propio: edítalo para cambiar sus datos o su stock.');
     $integration=self::owned('integrations',$p['integration_id'],$owner);try{$raw=Dropi::find($integration,(string)$p['dropi_id']);}catch(HttpError $e){if($e->status===422&&str_contains($e->getMessage(),'no devolvió ese ID')){LandingStock::unavailable($p);return ['ok'=>true,'unavailable'=>true,'message'=>'Dropi ya no ofrece este producto. Sus landings muestran «Producto no disponible» y no reciben pedidos hasta que vuelva.'];}throw $e;}
@@ -143,10 +151,11 @@ final class Api {
    }
   }
   if($path==='/api/template-settings'){
-   if($method==='GET'){$r=Database::one('SELECT settings FROM template_settings WHERE user_id=?',[$owner]);$s=$r?json_decode($r['settings'],true):[];unset($s['brand']);return ['settings'=>array_replace($s,Landing::visual($s)),'brand'=>StoreBrand::get($owner),'landings'=>(int)(Database::one('SELECT count(*) AS n FROM landing_pages WHERE user_id=?',[$owner])['n']??0)];}
-   if($method==='PUT'){$b=self::body();$s=Landing::visual($b);$save=$s;if(array_key_exists('brand',$b))$save['brand']=StoreBrand::validate($b['brand'],$owner);Database::query('INSERT INTO template_settings(user_id,settings) VALUES(?,?::jsonb) ON CONFLICT(user_id) DO UPDATE SET settings=template_settings.settings||excluded.settings,updated_at=now()',[$owner,Support::json($save)]);return ['settings'=>$s,'brand'=>$save['brand']??StoreBrand::get($owner)];}
+   // Brand template of the current store (Stores); AI preferences and saved layouts stay in template_settings (account).
+   if($method==='GET'){$s=Stores::template($store);unset($s['brand']);return ['settings'=>array_replace($s,Landing::visual($s)),'brand'=>StoreBrand::get($store),'landings'=>(int)(Database::one('SELECT count(*) AS n FROM landing_pages WHERE user_id=? AND COALESCE(store_id,user_id)=?',[$owner,$store])['n']??0),'store'=>Stores::row($store)['name']??null];}
+   if($method==='PUT'){$b=self::body();$s=Landing::visual($b);$save=$s;if(array_key_exists('brand',$b))$save['brand']=StoreBrand::validate($b['brand'],$owner);Stores::saveTemplate($store,$save);return ['settings'=>$s,'brand'=>$save['brand']??StoreBrand::get($store)];}
   }
-  if($path==='/api/template-settings/apply'&&$method==='POST'){Auth::limit('brand-apply:'.$owner,10,600);return StoreBrand::applyAll($owner);
+  if($path==='/api/template-settings/apply'&&$method==='POST'){Auth::limit('brand-apply:'.$owner,10,600);return StoreBrand::applyAll($owner,$store);
   }
   if($path==='/api/builder-templates'){
    $stored=Database::one('SELECT settings FROM template_settings WHERE user_id=?',[$owner]);$settings=$stored?json_decode($stored['settings'],true):Landing::defaults();$templates=$settings['layouts']??[];
@@ -156,10 +165,12 @@ final class Api {
    else throw new HttpError(405,'Método no permitido.');
    $settings['layouts']=$templates;Database::query('INSERT INTO template_settings(user_id,settings) VALUES(?,?::jsonb) ON CONFLICT(user_id) DO UPDATE SET settings=excluded.settings,updated_at=now()',[$owner,Support::json($settings)]);return ['templates'=>$templates];
   }
+  if(preg_match('~^/api/landings/([^/]+)/store$~',$path,$m)&&$method==='POST')return Stores::moveLanding($owner,$m[1],self::body());
   if(preg_match('~^/api/landings/([^/]+)(?:/(publish|unpublish|preview-link|images|render|archive|restore))?$~',$path,$m)){
    $r=self::owned('landing_pages',$m[1],$owner);$action=$m[2]??'';
    if($method==='POST'&&$action==='images')return ['image'=>Media::upload($r,$owner)];
-   if($method==='GET'&&$action==='')return ['landing'=>Store::decorate(Landing::decode($r))];
+   // The editor works on the landing's store (brand, pixels, Wompi): opening it makes that store the current one.
+   if($method==='GET'&&$action===''){if(Stores::of($r)!==$store&&Stores::row(Stores::of($r)))$_SESSION['store_id']=Stores::of($r);return ['landing'=>Store::decorate(Landing::decode($r)),'stores'=>Stores::session($owner)];}
    if($method==='PUT'&&$action===''){$b=self::body();$c=Landing::content($b['content']??[]);Blocks::ownedProducts($c['blocks'],$owner);$db=Database::connection();$db->beginTransaction();try{Database::query('SELECT id FROM landing_pages WHERE id=? AND user_id=? FOR UPDATE',[$r['id'],$owner]);Media::validateReferences(Blocks::imageUrls($c),$owner,$r['id']);$slug=Landing::slug($b['slug']??'');Landing::checkSlug($slug,$r['id']);Database::query('UPDATE landing_pages SET slug=?,content=?::jsonb,updated_at=now() WHERE id=? AND user_id=?',[$slug,Support::json($c),$r['id'],$owner]);$db->commit();}catch(\Throwable $e){$db->rollBack();throw $e;}return ['landing'=>Store::decorate(Landing::decode(self::owned('landing_pages',$r['id'],$owner)))];}
    if($method==='POST'&&$action==='render'){$b=self::body();$c=Landing::content($b['content']??[]);Blocks::ownedProducts($c['blocks'],$owner);Media::validateReferences(Blocks::imageUrls($c),$owner,$r['id']);$r['content']=$c;$r['slug']=Landing::slug($b['slug']??$r['slug']);$_GET['expires']=time()+900;$_GET['signature']=hash_hmac('sha256',$r['id'].':'.$_GET['expires'],base64_decode(Support::env('TOKEN_ENCRYPTION_KEY'),true));return ['html'=>Landing::render($r,true)];}
    if($method==='DELETE'&&$action==='')return LandingLifecycle::remove($owner,$r['id']);

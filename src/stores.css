@@ -1,0 +1,63 @@
+/* Multi-store (Stores.tsx): store switcher in the sidebar and «Mis tiendas». Brand tokens of tinvana.css; dark mode follows them. */
+.app-sidebar .store-switch{position:relative;padding:8px 0}
+.store-switch-button{display:flex;align-items:center;gap:12px;width:100%;padding:8px 6px;border:0;border-radius:12px;background:none;color:inherit;font:inherit;font-size:14px;text-align:left;cursor:pointer;transition:background .2s}
+.store-switch-button:hover,.store-switch-button[aria-expanded=true]{background:#ffffff0f}
+.store-switch-button:focus-visible{outline:2px solid #ff6a00;outline-offset:2px}
+.store-switch-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.store-switch-text small{font-weight:500}
+.store-switch-chevron{flex:none;width:14px;height:14px;opacity:.7;transform:rotate(90deg);transition:transform .2s}
+.store-switch-button[aria-expanded=true] .store-switch-chevron{transform:rotate(-90deg)}
+.store-switch-menu{position:absolute;z-index:30;left:0;right:0;top:calc(100% + 4px);display:grid;gap:2px;padding:8px;border:1px solid #544638;border-radius:14px;background:#2a2725;box-shadow:0 18px 40px #0007}
+.store-switch-title{padding:4px 8px 6px;color:#bcb3aa;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.store-switch-menu button,.store-switch-menu a{display:flex;align-items:center;gap:10px;width:100%;padding:8px;border:0;border-radius:10px;background:none;color:#fff8f1;font:inherit;font-size:13px;text-align:left;text-decoration:none;cursor:pointer}
+.store-switch-menu button:hover,.store-switch-menu a:hover,.store-switch-menu :focus-visible{background:#ffffff14;outline:none}
+.store-switch-menu button>span:nth-child(2){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.store-switch-menu small{margin-left:6px;color:#bcb3aa;font-size:10px}
+.store-switch-menu .icon{flex:none;width:16px;height:16px}
+.store-switch-menu button[aria-checked=true] .icon{color:#ff6a00}
+.store-switch-menu a{margin-top:4px;border-top:1px solid #ffffff16;border-radius:0 0 10px 10px;padding-top:10px;color:#ffe0cd}
+.store-switch-dot{display:grid;place-items:center;flex:none;width:24px;height:24px;border-radius:8px;background:#ff6a00;color:#fff;font-size:12px;font-weight:800}
+.is-collapsed .store-switch-text,.is-collapsed .store-switch-chevron{display:none}
+.is-collapsed .store-switch-menu{left:0;right:auto;width:220px}
+
+.store-scope{display:flex;align-items:flex-start;gap:10px;max-width:980px;margin:0 0 16px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--soft);font-size:13px;line-height:1.45}
+.store-scope .icon{flex:none;width:18px;height:18px;margin-top:1px;color:var(--brand-accent)}
+
+.st-page{display:grid;gap:16px;max-width:980px}
+.st-intro{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.st-intro>p{flex:1 1 360px;margin:0}
+.st-intro .primary{display:inline-flex;align-items:center;gap:8px}
+.st-count{display:grid;justify-items:end;line-height:1.2}.st-count strong{font-size:22px}.st-count span{color:var(--muted);font-size:12px}
+.st-page .plan-lock{align-items:center}.st-page .plan-lock>span{flex:1}.st-page .plan-lock small{display:block}
+.st-new h2{margin:0 0 12px;font-size:18px}
+.st-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin:0;padding:0;list-style:none}
+.st-card{display:flex;flex-direction:column;gap:14px;margin:0;padding:18px;transition:box-shadow .2s,border-color .2s}
+.st-card:hover{box-shadow:0 10px 30px #54270b12}
+.st-card.is-current{border-color:var(--brand-accent);box-shadow:0 0 0 1px var(--brand-accent)}
+.st-head{display:flex;align-items:center;gap:12px}.st-head h2{margin:0;font-size:18px;overflow-wrap:anywhere}
+.st-avatar{display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:12px;background:var(--brand-accent);color:#fff;font-size:18px;font-weight:800}
+.st-tags{display:flex;gap:6px;margin-top:4px}
+.st-tag{padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--muted);font-size:11px;font-weight:700}
+.st-tag.is-on{background:#e9f7ee;color:#1d7a46}
+.st-facts{display:grid;gap:8px;margin:0}
+.st-facts>div{display:flex;justify-content:space-between;gap:12px;font-size:13px}
+.st-facts dt{color:var(--muted)}.st-facts dd{margin:0;text-align:right;overflow-wrap:anywhere}
+.st-facts a{display:inline-flex;align-items:center;gap:4px}.st-facts a .icon{width:13px;height:13px}
+.st-ok{color:#1d7a46;font-weight:700}
+.st-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+.st-actions button{display:inline-flex;align-items:center;gap:6px}.st-actions .icon{width:15px;height:15px}
+.st-actions .danger{color:#b42318}
+.st-form fieldset{display:grid;gap:12px;margin:0;padding:0;border:0}
+.st-form label{display:grid;gap:6px}
+.st-affix{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;background:var(--surface,#fff);overflow:hidden}
+.st-affix input{flex:1;min-width:0;border:0;border-radius:0}
+.st-affix b{padding:0 10px;color:var(--muted);font-weight:600;white-space:nowrap}
+.st-help{margin:0;font-size:13px}
+:root[data-theme=dark] .st-tag.is-on{background:#16301f;color:#7fd8a0}
+:root[data-theme=dark] .st-ok{color:#7fd8a0}
+.builder-store,.order-store{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:13px}
+.builder-store .icon,.order-store .icon{width:16px;height:16px;color:var(--brand-accent)}
+.builder-store select,.order-store select{width:auto;min-width:0;max-width:220px;padding:6px 28px 6px 10px;font-size:13px}
+.order-store-tag{background:var(--soft);color:var(--ink,inherit)}
+label.builder-store,label.order-store{display:inline-flex!important;flex-direction:row!important;align-items:center;gap:6px;margin:0 0 0 8px}
+label.builder-store select,label.order-store select{margin:0;min-height:0;height:32px;border-radius:10px}

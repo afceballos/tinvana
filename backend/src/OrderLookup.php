@@ -10,9 +10,10 @@ namespace App;
 final class OrderLookup {
  public const STEPS=['received'=>'Recibido','confirmed'=>'Confirmado','preparing'=>'En preparación','transit'=>'En camino','delivered'=>'Entregado'];
 
- public static function find(string $raw,?string $owner=null): ?array {
+ /** $store: on a store subdomain only that store's orders (Stores; orders from before multi-store belong to the primary store). */
+ public static function find(string $raw,?string $store=null): ?array {
   $n=Orders::normalizeNumber($raw);if(!$n)return null;
-  return Database::one('SELECT * FROM orders WHERE order_number=?'.($owner?' AND user_id=?':''),$owner?[$n,$owner]:[$n]);
+  return Database::one('SELECT * FROM orders WHERE order_number=?'.($store?' AND COALESCE(store_id,user_id)=?':''),$store?[$n,$store]:[$n]);
  }
  /** «Laura Pérez» → «La••• Pé•••». */
  public static function maskName(string $v): string {
@@ -63,20 +64,23 @@ final class OrderLookup {
    ."\nEntrega en: ".$d['address'].', '.$d['city']
    .($d['carrier']||$d['guide']?"\nTransportadora: ".($d['carrier']??'por asignar').($d['guide']?' · Guía '.$d['guide']:''):'');
  }
- /** Address of the look-up page of a store (its subdomain when it has one). */
- public static function url(string $owner,?string $number=null): string {
-  return (Store::origin(Store::subdomainOf($owner))??rtrim((string)Support::env('APP_URL'),'/')).'/pedido'.($number?'?numero='.rawurlencode($number):'');
+ /** Address of the look-up page of a store (its subdomain when it has one). $store: store id (Stores). */
+ public static function url(string $store,?string $number=null): string {
+  return (Store::origin(Store::subdomainOf($store))??rtrim((string)Support::env('APP_URL'),'/')).'/pedido'.($number?'?numero='.rawurlencode($number):'');
  }
  /** The /pedido page: a form, and the order when the number exists. */
- public static function page(string $raw,?string $owner): string {
+ /** $site: the store of the subdomain (['id','user_id'], Store::find), or null on the main domain. */
+ public static function page(string $raw,?array $site): string {
+  $owner=$site['user_id']??null;
   $raw=trim($raw);$o=null;$error='';
   if($raw!==''){
    Auth::limit('order-lookup:'.($_SERVER['REMOTE_ADDR']??''),30,3600);
-   $o=self::find($raw,$owner);if(!$o)$error=Orders::normalizeNumber($raw)?'No encontramos un pedido con ese número. Revísalo e intenta de nuevo.':'Escribe el número tal como aparece en tu correo, por ejemplo TB-7KQ2-MX9P.';
+   $o=self::find($raw,$site['id']??null);if(!$o)$error=Orders::normalizeNumber($raw)?'No encontramos un pedido con ese número. Revísalo e intenta de nuevo.':'Escribe el número tal como aparece en tu correo, por ejemplo TB-7KQ2-MX9P.';
   }
-  $color='#ff6a00';$visual=$owner?Database::one('SELECT settings FROM template_settings WHERE user_id=?',[$owner]):null;
-  if($visual){$s=json_decode((string)$visual['settings'],true);if(is_string($s['primaryColor']??null)&&preg_match('/^#[0-9a-f]{6}$/i',$s['primaryColor']))$color=$s['primaryColor'];}
-  $store=$owner?OrderMail::settings($owner)['sender_name']:'Tinbana';$e=fn($v)=>Support::escape((string)$v);
+  $color='#ff6a00';$s=$site?Stores::template($site['id']):[];
+  if(is_string($s['primaryColor']??null)&&preg_match('/^#[0-9a-f]{6}$/i',$s['primaryColor']))$color=$s['primaryColor'];
+  // An extra store shows its own name; the primary store keeps the sender name of the order emails.
+  $store=$site?($site['id']!==$site['user_id']?(string)(Stores::row($site['id'])['name']??''):OrderMail::settings($owner)['sender_name']):'Tinbana';$e=fn($v)=>Support::escape((string)$v);
   $body='';
   if($o){
    $d=self::view($o);$store=$d['store'];$step=(int)$d['status']['step'];$steps='';$i=0;
