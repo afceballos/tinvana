@@ -27,7 +27,7 @@ El plan da por hechas cosas que hoy **no existen** en Tinbana (revisado el 2026-
 - [ ] Bandeja multiagente. Hoy hay un usuario por cuenta.
 - [x] Campo `store_id`: multi tienda subida el 2026-12-14 (ver [MULTI-TIENDA.md](MULTI-TIENDA.md)).
 - [ ] Campo `currency` (multimoneda).
-- [ ] UTM guardados en el pedido.
+- [x] UTM guardados en el pedido (local, 2026-12-16; ver [ORIGEN-VENTAS.md](ORIGEN-VENTAS.md)).
 - [ ] Envío de la compra a TikTok. A Meta ya se envía: píxel (navegador) desde el 2026-11-10 y API de Conversiones (servidor) subida el 2026-12-01.
 
 ## Principios técnicos propuestos
@@ -152,7 +152,7 @@ Detalle en [WHATSAPP.md](WHATSAPP.md).
 - [ ] Bloqueo de pedidos duplicados.
 - [x] Evento de compra a Meta (API de Conversiones), deduplicado con el píxel. Subido el 2026-12-01; falta probarlo con el token real.
 - [ ] Evento de compra a TikTok (Events API).
-- [ ] Guardar UTM en el pedido. Es necesario para la fase 8.
+- [x] Guardar UTM en el pedido (local, 2026-12-16). Es necesario para la fase 8.
 - [ ] Bloque de app en Shopify. Depende de la app de Shopify de la fase 1.
 
 **Ejemplo:** antes de confirmar aparece «Agrega un segundo cargador por $19.900» y un botón de sí o no.
@@ -215,7 +215,7 @@ Detalle en [WHATSAPP.md](WHATSAPP.md).
 **Ejemplo:** Meta reporta un ROAS de 3,2. Con solo lo entregado, el ROAS real es 1,9.
 
 **Pendiente:**
-- [ ] UTM en el pedido (fase 4).
+- [x] UTM en el pedido (fase 4), con filtro por campaña en «Pedidos».
 - [ ] Iniciar la revisión de la app de Meta.
 
 ### 8.1 Lanzar anuncios — 🔴

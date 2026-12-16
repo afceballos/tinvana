@@ -1,0 +1,1 @@
+ALTER TABLE leads ADD COLUMN attribution JSON NULL

@@ -1,0 +1,1 @@
+ALTER TABLE orders ADD COLUMN attribution JSON NULL, ADD COLUMN ad_channel VARCHAR(20) CHARACTER SET ascii COLLATE ascii_bin NULL, ADD COLUMN ad_campaign VARCHAR(150) NULL, ADD KEY orders_campaign_idx (user_id,ad_campaign)

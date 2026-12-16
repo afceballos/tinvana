@@ -51,8 +51,10 @@ final class Leads {
   if(($c['commerce']['dropiShipping']??false)===true&&($p['source']??'')!=='own'){$q=DropiShipping::forLanding($r,$v['delivery']['city_code'],$quantity,isset($data['quantity_offer'])||$coupon?(float)$data['unit_price']:($variant['price']??(isset($chat['offer'])?(float)$chat['offer']['unit_price']:null)));$data['shipping_source']='dropi';$data['shipping_price']=$q['amount']??null;$data['shipping_carrier']=$q['carrier']??null;$data['grand_total']=$q!==null&&$data['total']!==null?round($data['total']+$q['amount'],2):null;}
   // Online payment (Payments) is decided here, after the price and before saving; chat orders are always cash on delivery.
   $pay=$chat===null?Payments::prepare($r,$data,$b,$v,$quantity,$variant):['method'=>'cod'];
+  // Where the visit came from (Attribution): UTM and ad click ids kept by the landing; only for landing orders.
+  $v['attribution']=$chat===null?Attribution::clean($b['attribution']??null):null;
   $db=Database::connection();$db->beginTransaction();try{
-   $lead=Database::one('INSERT INTO leads(id,user_id,landing_page_id,idempotency_key,first_name,last_name,email,phone,phone_country,delivery_address,product_data) VALUES(?,?,?,?,?,?,?,?,?,?::jsonb,?::jsonb) ON CONFLICT(landing_page_id,idempotency_key) DO NOTHING RETURNING id,status',[Support::uuid(),$r['user_id'],$r['id'],$v['key'],$v['first'],$v['last'],$v['email'],$v['phone'],$v['phone_country'],Support::json($v['delivery']),Support::json($data)]);
+   $lead=Database::one('INSERT INTO leads(id,user_id,landing_page_id,idempotency_key,first_name,last_name,email,phone,phone_country,delivery_address,product_data,attribution) VALUES(?,?,?,?,?,?,?,?,?,?::jsonb,?::jsonb,?::jsonb) ON CONFLICT(landing_page_id,idempotency_key) DO NOTHING RETURNING id,status',[Support::uuid(),$r['user_id'],$r['id'],$v['key'],$v['first'],$v['last'],$v['email'],$v['phone'],$v['phone_country'],Support::json($v['delivery']),Support::json($data),$v['attribution']?Support::json($v['attribution']):null]);
    if($lead){Database::query('INSERT INTO webhook_deliveries(id,lead_id) VALUES(?,?)',[Support::uuid(),$lead['id']]);Orders::fromLead($r['user_id'],$lead['id']);if($coupon)Coupons::redeem($r,$coupon,$lead['id'],$v['phone']);$order=Database::one('SELECT * FROM orders WHERE lead_id=? AND user_id=?',[$lead['id'],$r['user_id']]);if($order&&$pay['method']==='online')$order=Payments::attach($order,$pay);elseif($order){OrderMail::queue($order,'buyer_received');OrderMail::queue($order,'owner_new_order');if($chat===null)$whatsapp=WhatsAppOrderConfirm::queue($order);}
     // Meta Conversions API: same event_id as the browser pixel (idempotency key; payment reference on Wompi, sent when approved).
     if($order&&$chat===null){$online=$order['payment_method']==='online';$paid=json_decode((string)($order['payment']??'null'),true)?:[];MetaCapi::queue($r,$lead['id'],$online?(string)$order['payment_reference']:$v['key'],$online?(float)($paid['amount']??0):round((float)$order['unit_price']*(int)$order['quantity'],2),(int)$order['quantity'],$v,$online);}}
@@ -69,6 +71,11 @@ final class Leads {
    return ['saved'=>true,'order_number'=>$number,'purchase'=>['value'=>$value,'currency'=>'COP','quantity'=>(int)($o['quantity']??$quantity)],'tracking_url'=>$number?OrderLookup::url(Stores::of($r),$number):null,'whatsapp_confirmation'=>isset($whatsapp),'whatsapp'=>isset($whatsapp)&&$whatsapp['link']?$whatsapp:null,'delivery_status'=>$lead['status'],'message'=>$lead['status']==='delivered'?'Tu consulta fue guardada y enviada.':'Tu consulta fue guardada. El envío al equipo está pendiente.'];
   }catch(\Throwable $e){$db->rollBack();throw $e;}
  }
+ /** UTM, click ids and channel of the visit for the webhook (GHL custom fields); empty when the lead has none. */
+ public static function attributionFields(array $lead): array {
+  $a=json_decode((string)($lead['attribution']??''),true);if(!is_array($a))return [];
+  return array_intersect_key($a,array_flip([...Attribution::UTM,...Attribution::CLICKS]))+['ad_channel'=>(string)($a['channel']??'direct')];
+ }
  public static function deliver(int $limit=20,?callable $sender=null): array {
   // Injectable transport for isolated tests; HTTP callers cannot supply a sender.
   $sender??=[Webhooks::class,'send'];
@@ -83,7 +90,7 @@ final class Leads {
    // GHL disabled for the account (plan or override): the delivery waits, without spending attempts, until it is enabled again.
    if(!Entitlements::allows((string)$d['destination_owner'],'ghl')){Database::query("UPDATE webhook_deliveries SET status='pending',locked_at=null,next_attempt_at=now()+interval '1 hour',updated_at=now() WHERE id=?",[$d['id']]);$db->commit();continue;}
    Database::query("UPDATE webhook_deliveries SET status='processing',locked_at=now(),updated_at=now() WHERE id=?",[$d['id']]);$db->commit();
-   $l=Database::one('SELECT * FROM leads WHERE id=?',[$d['lead_id']]);$payload=array_merge(json_decode($l['product_data'],true),['lead_id'=>$l['id'],'idempotency_key'=>$l['id'],'first_name'=>$l['first_name'],'last_name'=>$l['last_name'],'email'=>$l['email'],'phone'=>$l['phone']]);
+   $l=Database::one('SELECT * FROM leads WHERE id=?',[$d['lead_id']]);$payload=array_merge(json_decode($l['product_data'],true),['lead_id'=>$l['id'],'idempotency_key'=>$l['id'],'first_name'=>$l['first_name'],'last_name'=>$l['last_name'],'email'=>$l['email'],'phone'=>$l['phone']],self::attributionFields($l));
    $address=json_decode($l['delivery_address']??'{}',true);foreach(['country_code','country','department_code','state','city_code','city','address','address_details','postal_code'] as $field)$payload[$field]=$address[$field]??null;$payload['phone_country']=$l['phone_country']??null;
    $payload['dropi_price']??=null;$payload['inflated_price']??=$payload['public_price']??null;
    try{

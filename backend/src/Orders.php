@@ -43,8 +43,11 @@ final class Orders {
   $offer=is_array($p['quantity_offer']??null)?Support::json($p['quantity_offer']+['source'=>'landing']):null;
   // Multi-store: the order belongs to the store of the landing it came from.
   $store=Stores::ofLanding((string)$lead['landing_page_id'])??$owner;
-  $r=Database::one('INSERT INTO orders(id,order_number,user_id,store_id,lead_id,source,fulfillment,customer,delivery_address,product_data,quantity,unit_price,shipping_price,variant_data,offer_snapshot) VALUES(?,?,?,?,?,?,?,?::jsonb,?::jsonb,?::jsonb,?,?,?,?::jsonb,?::jsonb) ON CONFLICT(lead_id) DO NOTHING RETURNING *',[
-   $id,self::newNumber(),$owner,$store,$leadId,$source,$fulfillment,Support::json(array_intersect_key($lead,array_flip(['first_name','last_name','email','phone']))),$lead['delivery_address']??'{}',$lead['product_data'],max(1,min(100,(int)($p['quantity']??1))),$unit,$shipping,$variant?Support::json($variant):null,$offer
+  // Attribution: the UTM and ad click ids of the landing visit, with its channel and campaign for the orders filter.
+  $attr=json_decode((string)($lead['attribution']??''),true);$attr=is_array($attr)?$attr:null;
+  $r=Database::one('INSERT INTO orders(id,order_number,user_id,store_id,lead_id,source,fulfillment,customer,delivery_address,product_data,quantity,unit_price,shipping_price,variant_data,offer_snapshot,attribution,ad_channel,ad_campaign) VALUES(?,?,?,?,?,?,?,?::jsonb,?::jsonb,?::jsonb,?,?,?,?::jsonb,?::jsonb,?::jsonb,?,?) ON CONFLICT(lead_id) DO NOTHING RETURNING *',[
+   $id,self::newNumber(),$owner,$store,$leadId,$source,$fulfillment,Support::json(array_intersect_key($lead,array_flip(['first_name','last_name','email','phone']))),$lead['delivery_address']??'{}',$lead['product_data'],max(1,min(100,(int)($p['quantity']??1))),$unit,$shipping,$variant?Support::json($variant):null,$offer,
+   $attr?Support::json($attr):null,$source==='whatsapp'?'whatsapp':($attr['channel']??'direct'),($attr['utm_campaign']??'')!==''?$attr['utm_campaign']:null
   ]);
   if($r)self::event($r,'created',['origin'=>$source,'lead_id'=>$leadId]+($source==='whatsapp'?['conversation_id'=>$p['conversation_id']??null]:[]),null);
   else $r=Database::one('SELECT * FROM orders WHERE lead_id=? AND user_id=?',[$leadId,$owner]);
@@ -72,7 +75,7 @@ final class Orders {
  }
  public static function view(array $r): array {
   $r=self::ensureNumber($r);
-  foreach(['customer','delivery_address','product_data','confirmation','variant_data','offer_snapshot','integration_data','dropi_tracking','payment'] as $key)$r[$key]=($r[$key]??null)===null?null:json_decode($r[$key],true,512,JSON_THROW_ON_ERROR);
+  foreach(['customer','delivery_address','product_data','confirmation','variant_data','offer_snapshot','integration_data','dropi_tracking','payment','attribution'] as $key)$r[$key]=($r[$key]??null)===null?null:json_decode($r[$key],true,512,JSON_THROW_ON_ERROR);
   $r['quantity']=(int)$r['quantity'];$r['version']=(int)$r['version'];
   $r['total']=$r['unit_price']!==null&&$r['shipping_price']!==null?self::decimal(self::cents($r['unit_price'])*$r['quantity']+self::cents($r['shipping_price'])):null;
   // Online payment (Payments): the total is what Wompi charges or charged (discount and freight included).
@@ -85,6 +88,9 @@ final class Orders {
   // Multi-store: optional filter by one store of the account (default: every store).
   $store=$q['store']??'';if($store!==''){if(!is_string($store))throw new HttpError(422,'Tienda inválida.');Stores::owned($owner,$store);$where.=' AND COALESCE(store_id,user_id)=?';$args[]=$store;}
   if($status!==''){$where.=' AND sale_status=?';$args[]=$status;}
+  // Attribution: by channel (Meta, Google…; older orders without one count as direct) and by campaign.
+  $channel=$q['channel']??'';if($channel!==''){if(!is_string($channel)||!in_array($channel,[...array_keys(Attribution::CHANNELS),'whatsapp'],true))throw new HttpError(422,'Canal inválido.');$where.=$channel==='direct'?" AND (ad_channel='direct' OR (ad_channel IS NULL AND source<>'whatsapp'))":($channel==='whatsapp'?" AND (ad_channel='whatsapp' OR (ad_channel IS NULL AND source='whatsapp'))":' AND ad_channel=?');if(!in_array($channel,['direct','whatsapp'],true))$args[]=$channel;}
+  $campaign=$q['campaign']??'';if($campaign!==''){if(!is_string($campaign)||mb_strlen($campaign)>150)throw new HttpError(422,'Campaña inválida.');$where.=' AND ad_campaign=?';$args[]=$campaign;}
   // Search by order number (TB-7KQ2-MX9P, with or without dashes) or a part of it.
   $q2=is_string($q['q']??null)?strtoupper(preg_replace('/[^a-z0-9]/i','',$q['q'])??''):'';if(str_starts_with($q2,'TB'))$q2=substr($q2,2);
   if($q2!==''){if(strlen($q2)>8)throw new HttpError(422,'Número de pedido inválido.');$where.=" AND REPLACE(order_number,'-','') LIKE ?";$args[]='%'.$q2.'%';}
@@ -96,6 +102,11 @@ final class Orders {
   if($to){$where.=' AND created_at<?';$args[]=Database::timestamp($to->modify('+1 day')->format(DATE_ATOM));}
   $rows=Database::all('SELECT * FROM orders WHERE '.$where.' ORDER BY created_at DESC,id DESC LIMIT 26 OFFSET '.(($page-1)*25),$args);
   return ['orders'=>array_map([self::class,'view'],array_slice($rows,0,25)),'hasNext'=>count($rows)>25,'page'=>$page];
+ }
+ /** Campaigns of the account's orders (last 180 days), most orders first, for the orders filter. */
+ public static function campaigns(string $owner): array {
+  $rows=Database::all('SELECT ad_campaign AS name,ad_channel AS channel,COUNT(*) AS orders FROM orders WHERE user_id=? AND ad_campaign IS NOT NULL AND created_at>=? GROUP BY ad_campaign,ad_channel ORDER BY orders DESC,ad_campaign LIMIT 100',[$owner,Database::timestamp(gmdate('c',time()-180*86400))]);
+  return ['campaigns'=>array_map(fn($r)=>['name'=>(string)$r['name'],'channel'=>(string)($r['channel']??'other'),'orders'=>(int)$r['orders']],$rows),'channels'=>Attribution::CHANNELS+['whatsapp'=>'Chat de WhatsApp']];
  }
  public static function detail(string $owner,string $id): array {
   $r=self::owned($owner,$id);$events=Database::all('SELECT id,event_type,order_version,data,created_at FROM order_events WHERE order_id=? AND user_id=? ORDER BY created_at DESC,id DESC LIMIT 100',[$id,$owner]);

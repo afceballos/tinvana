@@ -63,7 +63,7 @@ final class MetaCapi {
   $user=array_filter(['em'=>[self::hash(strtolower((string)$v['email']))],'ph'=>[self::hash(preg_replace('/\D/','',(string)$v['phone']))],'fn'=>[self::hash(self::norm((string)$v['first']))],'ln'=>[self::hash(self::norm((string)$v['last']))],
    'ct'=>[self::hash(self::norm((string)($d['city']??'')))],'st'=>[self::hash(self::norm((string)($d['state']??'')))],'country'=>[self::hash(strtolower((string)($d['country_code']??'co')))],'external_id'=>[self::hash(preg_replace('/\D/','',(string)$v['phone']))],
    'client_ip_address'=>(string)($_SERVER['REMOTE_ADDR']??''),'client_user_agent'=>mb_substr((string)($_SERVER['HTTP_USER_AGENT']??''),0,512),
-   'fbp'=>is_string($_COOKIE['_fbp']??null)&&preg_match('/^fb\.[0-9]\.[0-9]+\.[0-9]+$/',$_COOKIE['_fbp'])?$_COOKIE['_fbp']:'','fbc'=>is_string($_COOKIE['_fbc']??null)&&preg_match('/^fb\.[0-9]\.[0-9]+\.[A-Za-z0-9_-]+$/',$_COOKIE['_fbc'])?$_COOKIE['_fbc']:''],
+   'fbp'=>is_string($_COOKIE['_fbp']??null)&&preg_match('/^fb\.[0-9]\.[0-9]+\.[0-9]+$/',$_COOKIE['_fbp'])?$_COOKIE['_fbp']:'','fbc'=>is_string($_COOKIE['_fbc']??null)&&preg_match('/^fb\.[0-9]\.[0-9]+\.[A-Za-z0-9_-]+$/',$_COOKIE['_fbc'])?$_COOKIE['_fbc']:Attribution::fbc($v['attribution']??null)],
    fn($x)=>is_array($x)?$x[0]!==null:$x!=='');
   $url=Store::landingUrl((string)($landing['published_slug']??$landing['slug']??''),Store::subdomainOf($store));
   $payload=['event_name'=>'Purchase','event_time'=>$waiting?null:time(),'event_id'=>$eventId,'action_source'=>'website','event_source_url'=>$url,'user_data'=>$user,

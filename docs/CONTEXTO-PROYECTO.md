@@ -1567,6 +1567,33 @@ Hitos anteriores agrupados por funcionalidad; no se asignan fechas precisas que 
   - `whatsapp-confirm` no se pudo correr: le falta su entorno de WhatsApp de prueba.
 - **Datos reales:** ninguno.
 - **Siguiente paso:** subir cuando el usuario lo pida; después, multimoneda o UTM en el pedido.
+- **Subido:** `59a3e95`, el 2026-12-16.
+
+### 2026-12-16 · Origen de las ventas (UTM)
+- **Pedido del usuario:** «dale con los UTM».
+- **Cambio:**
+  - La landing guarda en el navegador los UTM y los clics de anuncio (`fbclid`, `gclid`, `ttclid`) durante 30 días, y los envía con el formulario.
+  - El servidor los limpia (`Attribution.php`), asigna un canal y los guarda en la consulta y en el pedido.
+  - «Pedidos»:
+    - etiqueta «Meta · campaña» en cada pedido que vino de un anuncio;
+    - filtros por origen y por campaña;
+    - tarjeta «Origen de la venta» en el detalle.
+  - El webhook (GHL) recibe además `utm_*`, los clics de anuncio y `ad_channel`.
+  - La API de Conversiones de Meta arma `fbc` desde `fbclid` cuando falta la cookie `_fbc`.
+  - **Migraciones:** MySQL 087 y 088; PG 051.
+  - **Guía:** [ORIGEN-VENTAS.md](ORIGEN-VENTAS.md).
+  - `PLAN-DESARROLLO.md` marca hechos los UTM en el pedido.
+- **Comprobado (local, MariaDB aislada; envío de la landing simulado en el navegador):**
+  - `attribution` 25 (nueva).
+  - Batería completa: pasan `npm test` 108, `php run` 110, `orders` 37, `coupons` 34, `meta-capi` 29, `wompi-payments` 41, `stores` 47, `lead-success` 12 y el resto, igual que el 2026-12-14.
+  - Siguen fallando las mismas suites que ya fallaban antes: `builder-http`, `gallery`, `visual`, `geography`, `header` y `brand`.
+  - Capturas sin ventana de la lista de pedidos y de la tarjeta de origen.
+- **No comprobado:** anuncios reales ni el hosting.
+- **Datos reales:** ninguno.
+- **Siguiente paso:**
+  1. Subir.
+  2. Agregar UTM a un anuncio real y revisar el pedido.
+  3. ROAS con el gasto de Meta (fase 8.0).
 
 ### Plantilla para la próxima actualización
 
