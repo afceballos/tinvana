@@ -39,6 +39,11 @@ final class Stores {
   self::ensure($owner);$r=Support::isUuid($id)?Database::one('SELECT * FROM stores WHERE id=? AND user_id=?',[$id,$owner]):null;
   if(!$r)throw new HttpError(404,'Tienda no encontrada.');return $r;
  }
+ /** Optional «?store=» filter of a panel list: null for every store, or the id of a store of the account (404 otherwise). */
+ public static function filter(string $owner,mixed $raw): ?string {
+  if($raw===null||$raw==='')return null;if(!is_string($raw))throw new HttpError(422,'Tienda inválida.');
+  return (string)self::owned($owner,$raw)['id'];
+ }
  /** Store the panel is working on: the one chosen in this session, or the primary store. */
  public static function current(string $owner): string {
   $id=$_SESSION['store_id']??null;

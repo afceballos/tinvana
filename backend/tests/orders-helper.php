@@ -68,6 +68,8 @@ if(($argv[1]??'')==='meta-due')Database::query("UPDATE meta_events SET next_atte
 if(($argv[1]??'')==='set-plan'){$p=Database::one('SELECT id FROM plans WHERE name=?',[$argv[2]??'']);Database::query('UPDATE users SET plan_id=?,plan_expires_at=NULL WHERE id=?',[$p['id']??null,$fixture['owner']]);echo $p?'ok':'none';}
 if(($argv[1]??'')==='plans')echo Support::json(Database::all('SELECT name,price,currency,period,is_default,active,features,limits FROM plans ORDER BY sort_order,name'));
 // The admin suite empties plans; the plans suite runs the seed migration again (it only adds missing plans).
+// Multi-store test: a confirmed order not sent to Dropi yet shows in «Pendientes».
+if(($argv[1]??'')==='pending-dropi')Database::query("UPDATE orders SET sale_status='confirmed',fulfillment='dropi',integration_status='not_sent' WHERE id=?",[$argv[2]]);
 if(($argv[1]??'')==='seed-plans'){Database::connection()->exec(file_get_contents(dirname(__DIR__).(Database::driver()==='mysql'?'/mysql/migrations/074_tinbana_plans.sql':'/migrations/048_tinbana_plans.sql')));
  // Stores per plan (multi-store, migration 086 / 050).
  Database::connection()->exec(Database::driver()==='mysql'?file_get_contents(dirname(__DIR__).'/mysql/migrations/086_plan_stores.sql'):"UPDATE plans SET limits=limits||jsonb_build_object('stores',CASE name WHEN 'Escala' THEN 3 WHEN 'Pro' THEN 8 ELSE 1 END) WHERE name IN ('Arranque','Emprende','Escala','Pro')");}

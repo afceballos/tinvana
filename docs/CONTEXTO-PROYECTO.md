@@ -1550,6 +1550,23 @@ Hitos anteriores agrupados por funcionalidad; no se asignan fechas precisas que 
   1. Subir (cuando el usuario lo pida).
   2. Probar una segunda tienda con subdominio en el hosting.
   3. Multimoneda.
+- **Subido:** `a556b40`, el 2026-12-14.
+
+### 2026-12-16 · Consultas recibidas y Pendientes por tienda
+- **Pedido del usuario:** «separa consultas y pendientes por tienda».
+- **Cambio:**
+  - Con más de una tienda, «Consultas recibidas» y «Pendientes» tienen el filtro «Todas las tiendas» o una sola, igual que «Pedidos». Los tres usan el mismo componente.
+  - Cada consulta muestra la tienda de su landing.
+  - En «Pendientes», con una tienda elegida, solo salen los pedidos de esa tienda.
+  - Los chats de WhatsApp y las plantillas rechazadas son de toda la cuenta: se ven siempre, marcados «Toda la cuenta». Los mensajes de chat fallidos solo salen con «Todas las tiendas».
+  - API: `?store=` en `/api/leads` y `/api/pending`, y `store` opcional en `/api/pending/review`. Una tienda ajena o inválida responde 404.
+  - También se actualizó `docs/PLAN-DESARROLLO.md`: tiendas y API de Conversiones ya no figuran como pendientes.
+- **Comprobado (local, MariaDB aislada):**
+  - `stores` 47 (10 comprobaciones nuevas), `orders` 37 y `own-products` 29.
+  - Revisión de tipos y compilación del panel.
+  - `whatsapp-confirm` no se pudo correr: le falta su entorno de WhatsApp de prueba.
+- **Datos reales:** ninguno.
+- **Siguiente paso:** subir cuando el usuario lo pida; después, multimoneda o UTM en el pedido.
 
 ### Plantilla para la próxima actualización
 

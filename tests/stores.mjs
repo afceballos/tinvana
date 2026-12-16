@@ -79,6 +79,24 @@ try{
  check('and not in the primary one',!(await owner.request('/api/orders?store='+fixture.owner)).data.orders.some(o=>o.id===order.id));
  check('another account cannot filter by it',(await other.request('/api/orders?store='+second.id)).status===404);
 
+ // Leads and «Pendientes» follow the store of the landing too.
+ const leads=async s=>(await owner.request('/api/leads'+(s?'?store='+s:''))).data.leads;
+ const lead=(await leads()).find(l=>l.last_name==='Tiendas');
+ check('the lead is listed with its store',lead&&lead.store_id===second.id);
+ check('the leads store filter shows it in its store',(await leads(second.id)).some(l=>l.id===lead.id));
+ check('and not in the primary one',!(await leads(fixture.owner)).some(l=>l.id===lead.id));
+ check('another account cannot filter leads by it',(await other.request('/api/leads?store='+second.id)).status===404);
+ check('a bad store filter is refused',(await owner.request('/api/leads?store=nada')).status===404);
+ await helper('pending-dropi',order.id);
+ const pend=async s=>(await owner.request('/api/pending'+(s?'?store='+s:''))).data;
+ const has=v=>v.sections.find(x=>x.key==='dropi').items.some(i=>i.key==='dropi:'+order.id);
+ check('«Pendientes» of every store has the order',has(await pend()));
+ check('«Pendientes» of its store has it',has(await pend(second.id)));
+ const primaryPending=await pend(fixture.owner);
+ check('«Pendientes» of the primary store does not, and says which store it shows',!has(primaryPending)&&primaryPending.store===fixture.owner);
+ check('the WhatsApp chats section is marked as shared by the whole account',primaryPending.sections.every(x=>x.key!=='chats'||x.shared===true));
+ check('another account cannot filter pendings by it',(await other.request('/api/pending?store='+second.id)).status===404);
+
  // Deleting.
  r=await owner.request('/api/stores/'+fixture.owner,'DELETE');check('the primary store cannot be deleted',r.status===409);
  r=await owner.request('/api/stores/'+second.id,'DELETE');check('a store with landings cannot be deleted',r.status===409&&/landing/.test(r.data.error));

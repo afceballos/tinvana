@@ -52,6 +52,13 @@ Una cuenta sin plan no tiene límite, igual que en los demás límites. El lími
   - Guardan la tienda de la landing donde se hicieron (`orders.store_id`).
   - En «Pedidos», con más de una tienda, hay un filtro «Todas las tiendas» o una sola, y cada pedido muestra su tienda.
   - Los enlaces de seguimiento usan el subdominio de la tienda del pedido.
+- **Consultas recibidas y Pendientes** (desde el 2026-12-16):
+  - Con más de una tienda, tienen el mismo filtro «Todas las tiendas» o una sola.
+  - En «Consultas recibidas», cada consulta muestra su tienda: la de su landing.
+  - En «Pendientes», con una tienda elegida, solo salen los pedidos de esa tienda.
+  - Los chats de WhatsApp esperando asesor y las plantillas rechazadas son de toda la cuenta, así que se ven siempre, marcados «Toda la cuenta».
+  - Los mensajes de chat fallidos solo salen con «Todas las tiendas».
+  - El contador del menú sigue contando lo urgente de toda la cuenta.
 - **API de Conversiones:**
   - El token se cifra con el id de la tienda (`meta-capi:<tienda>`). La principal tiene el id del usuario, así que los tokens guardados antes se siguen leyendo.
   - El cron toma la tienda desde la consulta de cada evento.
@@ -90,6 +97,8 @@ Una cuenta sin plan no tiene límite, igual que en los demás límites. El lími
 | `POST /api/stores/{id}/select` | Cambia la tienda actual |
 | `POST /api/landings/{id}/store` `{store_id}` | Mueve una landing a otra tienda |
 | `GET /api/orders?store=` | Filtra los pedidos por tienda |
+| `GET /api/leads?store=` | Filtra las consultas por tienda. Cada consulta trae su `store_id` |
+| `GET /api/pending?store=` y `POST /api/pending/review` `{key, store?}` | Pendientes de una tienda. Las secciones de WhatsApp vienen con `shared: true` |
 
 Además:
 - La sesión y el inicio de sesión devuelven `user.stores` con `{current, list}`.
@@ -120,5 +129,6 @@ Además:
 - [ ] Desplegar. El cron `migrate:auto` aplica de la 077 a la 086.
 - [ ] Probar en el hosting: crear una segunda tienda con subdominio, publicar una landing en ella y abrirla en `tienda.tinbana.com`.
 - [ ] Vender el mismo producto en dos tiendas. Hoy cada producto tiene una sola landing, que pertenece a una tienda.
-- [ ] Separar por tienda las consultas recibidas, Pendientes y los eventos de Wompi del panel. Hoy se ven todos los de la cuenta.
+- [x] Separar por tienda las consultas recibidas y Pendientes (local, 2026-12-16).
+- [ ] Separar por tienda los eventos de Wompi del panel. Hoy se ven todos los de la cuenta.
 - [ ] Multimoneda (por tienda) y plataformas distintas a Dropi: lo siguiente que pidió el usuario.

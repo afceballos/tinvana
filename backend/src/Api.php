@@ -79,9 +79,9 @@ final class Api {
   if($path==='/api/store/tracking/meta-capi/test'&&$method==='POST'){Auth::limit('meta-capi-test:'.$owner,10,600);return MetaCapi::test($store);}
   if($path==='/api/store/tracking'){if($method==='GET')return StoreTracking::view($store);if($method==='PUT'){Auth::limit('store-tracking:'.$owner,30,600);return StoreTracking::save($store,self::body());}}
   // Stage 6C: «Pendientes» (read-only list, reviewed marks and the menu counter).
-  if($path==='/api/pending'&&$method==='GET')return Pending::view($owner);
+  if($path==='/api/pending'&&$method==='GET')return Pending::view($owner,Stores::filter($owner,$_GET['store']??null));
   if($path==='/api/pending/count'&&$method==='GET')return Pending::count($owner);
-  if($path==='/api/pending/review'&&$method==='POST')return Pending::review($owner,self::body());
+  if($path==='/api/pending/review'&&$method==='POST'){$b=self::body();return Pending::review($owner,$b,Stores::filter($owner,$b['store']??null));}
   if($path==='/api/mail-settings'){if($method==='GET')return OrderMail::view($owner);if($method==='PUT')return OrderMail::save($owner,self::body());}
   if(preg_match('~^/api/mail-settings/preview/([a-z_]+)$~',$path,$m)&&$method==='POST'){$draft=self::body()['settings']??null;return OrderMail::preview($owner,$m[1],is_array($draft)?$draft:null);}
   if($path==='/api/mail-settings/test'&&$method==='POST'){Auth::limit('mail-test:'.$owner,5,3600);return OrderMail::test($owner,(string)(self::body()['kind']??''));}
@@ -183,7 +183,10 @@ final class Api {
    }
   }
   if($path==='/api/leads'&&$method==='GET'){
-   $page=max(1,min(100000,(int)($_GET['page']??1)));$rows=Database::all('SELECT l.*,d.attempts,d.last_http_status,d.last_error,d.history,d.next_attempt_at FROM leads l LEFT JOIN webhook_deliveries d ON d.lead_id=l.id WHERE l.user_id=? ORDER BY l.created_at DESC LIMIT 26 OFFSET '.(($page-1)*25),[$owner]);$next=count($rows)>25;$rows=array_slice($rows,0,25);foreach($rows as &$r){$r['product_data']=json_decode($r['product_data'],true);$r['delivery_address']=$r['delivery_address']?json_decode($r['delivery_address'],true):null;$r['history']=json_decode($r['history']??'[]',true);}return ['leads'=>$rows,'hasNext'=>$next];
+   $page=max(1,min(100000,(int)($_GET['page']??1)));
+   // Multi-store: a lead belongs to the store of its landing (every store by default, or «?store=» for one).
+   $sf=Stores::filter($owner,$_GET['store']??null);$args=[$owner];if($sf!==null)$args[]=$sf;
+   $rows=Database::all('SELECT l.*,COALESCE(lp.store_id,l.user_id) AS store_id,d.attempts,d.last_http_status,d.last_error,d.history,d.next_attempt_at FROM leads l LEFT JOIN landing_pages lp ON lp.id=l.landing_page_id LEFT JOIN webhook_deliveries d ON d.lead_id=l.id WHERE l.user_id=?'.($sf!==null?' AND COALESCE(lp.store_id,l.user_id)=?':'').' ORDER BY l.created_at DESC LIMIT 26 OFFSET '.(($page-1)*25),$args);$next=count($rows)>25;$rows=array_slice($rows,0,25);foreach($rows as &$r){$r['product_data']=json_decode($r['product_data'],true);$r['delivery_address']=$r['delivery_address']?json_decode($r['delivery_address'],true):null;$r['history']=json_decode($r['history']??'[]',true);}return ['leads'=>$rows,'hasNext'=>$next];
   }
   if(preg_match('~^/api/leads/([^/]+)/retry$~',$path,$m)&&$method==='POST'){
    $l=self::owned('leads',$m[1],$owner);if($l['status']!=='failed')throw new HttpError(409,'Solo se reintentan manualmente envíos fallidos.');

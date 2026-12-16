@@ -91,3 +91,14 @@ export function StoresPage(){
   <p className="muted st-help">Para que una landing pase a otra tienda, ábrela en el editor y cámbiala en «Tienda». Los pedidos siempre quedan en la tienda de la landing donde se hicieron.</p>
  </div>;
 }
+
+/** Stores of the account for the panel lists: «many» only when there is more than one, and the name of a store id. */
+export function useStoreList(){
+ const stores=useContext(AuthContext).user?.stores;const list=stores?.list??[];
+ return {list,many:list.length>1,name:(id?:string|null)=>list.find(s=>s.id===id)?.name||''};
+}
+/** «Todas las tiendas» or one store, for lists of orders, leads and pendings. Nothing with a single store. */
+export function StoreFilter({value,onChange}:{value:string;onChange:(id:string)=>void}){
+ const {list,many}=useStoreList();if(!many)return null;
+ return <label className="order-store"><Icon name="store"/><select aria-label="Tienda" value={value} onChange={e=>onChange(e.target.value)}><option value="">Todas las tiendas</option>{list.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>;
+}

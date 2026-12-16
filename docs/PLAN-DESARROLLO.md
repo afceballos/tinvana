@@ -25,9 +25,10 @@ El plan da por hechas cosas que hoy **no existen** en Tinbana (revisado el 2026-
 - [ ] Integración con Shopify. Hoy solo está integrado Dropi.
 - [ ] Módulo de finanzas.
 - [ ] Bandeja multiagente. Hoy hay un usuario por cuenta.
-- [ ] Campos `store_id` y `currency` en las tablas. Hoy todo se separa por usuario: una cuenta es una tienda.
+- [x] Campo `store_id`: multi tienda subida el 2026-12-14 (ver [MULTI-TIENDA.md](MULTI-TIENDA.md)).
+- [ ] Campo `currency` (multimoneda).
 - [ ] UTM guardados en el pedido.
-- [ ] Envío de la compra a Meta o TikTok. Hecho el píxel de Meta (navegador) desde el 2026-11-10; falta la API de Conversiones (servidor) y TikTok.
+- [ ] Envío de la compra a TikTok. A Meta ya se envía: píxel (navegador) desde el 2026-11-10 y API de Conversiones (servidor) subida el 2026-12-01.
 
 ## Principios técnicos propuestos
 
@@ -149,7 +150,8 @@ Detalle en [WHATSAPP.md](WHATSAPP.md).
 **Falta:**
 - [ ] Upsell de un clic antes de confirmar.
 - [ ] Bloqueo de pedidos duplicados.
-- [ ] Evento de compra a Meta (API de Conversiones) y a TikTok (Events API), con el mismo ID que el píxel. El píxel ya envía el ID que usará la API de Conversiones.
+- [x] Evento de compra a Meta (API de Conversiones), deduplicado con el píxel. Subido el 2026-12-01; falta probarlo con el token real.
+- [ ] Evento de compra a TikTok (Events API).
 - [ ] Guardar UTM en el pedido. Es necesario para la fase 8.
 - [ ] Bloque de app en Shopify. Depende de la app de Shopify de la fase 1.
 
@@ -237,10 +239,13 @@ Detalle en [WHATSAPP.md](WHATSAPP.md).
 
 **Objetivo:** varias tiendas y países en una sola cuenta, con cifras consolidadas.
 
-**Estado hoy:** la cuenta es la tienda. Separarlas toca casi todas las tablas.
+**Estado hoy:**
+- Multi tienda subida el 2026-12-14. Cada tienda tiene su marca, píxeles, Wompi, landings y pedidos ([MULTI-TIENDA.md](MULTI-TIENDA.md)).
+- Consultas y Pendientes por tienda: en local el 2026-12-16.
 
 **Pendiente:**
-- [ ] Decidir si se agregan `store_id`, `country` y `currency` antes de construir las fases 3 en adelante.
+- [ ] Multimoneda y multipaís por tienda (`country`, `currency`).
+- [ ] Cifras consolidadas de varias tiendas (llega con el módulo de finanzas).
 
 ---
 
@@ -267,5 +272,6 @@ Orden del plan original, para comparar: 1 → 2 → 3 (primer paso) → 4 → 7 
 | 2026-11-18 | Pedidos pagados a Dropi SIN RECAUDO: manual por defecto, automático con interruptor | Usuario |
 | 2026-11-18 | Ofertas por cantidad como tarjetas de paquete; el descuento en línea se suma | Usuario |
 | 2026-11-18 | «Arma tu kit»: precio fijo por tamaño, un kit por pedido, sin stock por pieza | Usuario |
-| — | Pendiente: ¿agregar `store_id` y `currency` ahora? | |
+| 2026-12-14 | Multi tienda «Marca y vitrina»: marca, píxeles, Wompi, landings y pedidos por tienda; Dropi, WhatsApp, IA y cupones de la cuenta | Usuario |
+| — | Pendiente: ¿multimoneda ahora? | |
 | — | Pendiente: ¿por qué fase se arranca? | |
