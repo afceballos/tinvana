@@ -82,3 +82,5 @@ if(($argv[1]??'')==='billing-user')echo Support::json(Database::one('SELECT u.pl
 if(($argv[1]??'')==='billing-expire-in')Database::query('UPDATE users SET plan_expires_at=? WHERE id=?',[Database::timestamp(gmdate('c',time()+(int)($argv[2]??0)*86400+60)),$fixture['owner']]);
 if(($argv[1]??'')==='billing-work')echo Support::json(\App\Billing::work(50));
 if(($argv[1]??'')==='billing-notes')echo Support::json(Database::all("SELECT title FROM notifications WHERE user_id=? AND kind='plan' ORDER BY created_at",[$fixture['owner']]));
+// One-click upsell: the notes Tinbana would send to Dropi for an order (nothing is sent).
+if(($argv[1]??'')==='dropi-notes'){$r=Database::one('SELECT * FROM orders WHERE id=? AND user_id=?',[$argv[2]??'',$fixture['owner']]);$r['shipping_price']??='0.00';echo App\DropiOrders::payload($r,App\ProductOffers::forOrder($r))['notes'];}

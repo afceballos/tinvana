@@ -28,7 +28,7 @@ Precios en **COP**, fijos y pagados con Wompi (decisión del 2026-12-02). Se gua
 | Conversaciones con IA en WhatsApp al mes | 30 | Ilimitadas | Ilimitadas | Ilimitadas |
 | Landing con IA, contraentrega, píxel, WhatsApp con IA, Dropi, envío, correos y subdominio | ✓ | ✓ | ✓ | ✓ |
 | Pagos con Wompi | — | ✓ | ✓ | ✓ |
-| Ofertas por cantidad y «Arma tu kit» (`offers`) | — | ✓ | ✓ | ✓ |
+| Ofertas por cantidad, «Arma tu kit» y upsell de un clic (`offers`) | — | ✓ | ✓ | ✓ |
 | Cupones (`coupons`) | — | ✓ | ✓ | ✓ |
 | API de Conversiones (`meta_capi`) | — | ✓ | ✓ | ✓ |
 | Sin «Hecho con Tinbana» (`white_label`) | — | ✓ | ✓ | ✓ |
@@ -52,6 +52,7 @@ Algunos límites del documento no existen todavía. Mientras tanto se usa el má
 - **Ofertas (`offers`) apagado:**
   - el servidor no aplica paquetes (`QuantityOffers::forLanding`) ni kits (`Kits::apply`);
   - la landing no muestra la sección del kit;
+  - la landing no muestra el upsell de un clic y el servidor rechaza un «sí» con 409 (`Upsells::forLanding`);
   - `PUT /api/products/{id}/offers` responde 403.
 - **Cupones (`coupons`) apagado:**
   - la landing no muestra el campo;

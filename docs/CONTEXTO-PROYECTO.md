@@ -367,6 +367,7 @@ Estado al cerrar las pruebas de pedidos: fixtures eliminados y servicios de prue
 | Demo temporal | [TEMPORARY-DEMO.md](TEMPORARY-DEMO.md) |
 | Pedidos y correcciones | [ORDERS.md](ORDERS.md) |
 | Ofertas y variantes | [PRODUCT-OFFERS.md](PRODUCT-OFFERS.md) |
+| Upsell de un clic | [UPSELL.md](UPSELL.md) |
 | Cupones de descuento | [COUPONS.md](COUPONS.md) |
 | Logo y marca de la tienda; deshacer en el editor | Bitácora 2026-12-01 en este documento |
 | API de Conversiones de Meta | [META-CAPI.md](META-CAPI.md) |
@@ -1594,6 +1595,39 @@ Hitos anteriores agrupados por funcionalidad; no se asignan fechas precisas que 
   1. Subir.
   2. Agregar UTM a un anuncio real y revisar el pedido.
   3. ROAS con el gasto de Meta (fase 8.0).
+
+### 2026-12-16 · Upsell de un clic
+- **Pedido del usuario:** «dale con el upsell de un clic». Lo configura cada cliente en su landing.
+- **Decisión del usuario (2026-12-16):** el upsell ofrece solo el mismo producto, porque hoy cada pedido lleva un solo producto. Ofrecer un producto distinto queda para después.
+- **Cambio:**
+  - Nueva sección «Upsell de un clic» en el editor, dentro de «Producto y página». Se configuran:
+    - las unidades extra, de 1 a 10;
+    - el precio especial;
+    - el título y el texto;
+    - los botones;
+    - la imagen;
+    - una cuenta regresiva opcional.
+  - En la landing, al tocar «Enviar solicitud» aparece la oferta antes de guardar el pedido. Con «Sí», las unidades se suman al mismo pedido y al mismo envío.
+  - Cálculo en el servidor (`Upsells.php`):
+    - las unidades y el precio salen de la landing publicada;
+    - el precio unitario pasa a ser el promedio;
+    - se aplica después del paquete, el kit y el cupón, y antes del envío con Dropi y del pago en línea.
+  - «Pedidos» muestra la etiqueta «Upsell» en la lista y la línea «Upsell aceptado en la landing» en el detalle.
+  - Las notas para Dropi dicen qué se agregó.
+  - Va dentro de la función de plan `offers` (Emprende, Escala y Pro). No se muestra con «Arma tu kit».
+  - **Migraciones:** ninguna; se guarda en `content.commerce.upsell` y en `product_data.upsell`.
+  - **Guía:** [UPSELL.md](UPSELL.md). También se actualizaron `PLAN-DESARROLLO.md` y `PLANES.md`.
+- **Comprobado (local, MariaDB aislada, Wompi simulado):**
+  - `upsell` 26 (nueva). Incluye el navegador sin ventana: aceptar, rechazar, la vista móvil y la cuenta regresiva.
+  - Batería completa: pasan `npm test` 108, `php run` 110, `orders` 37, `quantity-offers` 11, `kit-builder` 17, `coupons` 34, `wompi-payments` 41, `meta-capi` 29, `plans` 20, `stores` 47, `attribution` 25, `lead-success` 12 y el resto.
+  - Siguen fallando las mismas suites que ya fallaban antes: `builder-http`, `gallery`, `visual`, `geography`, `header` y `brand`.
+  - Capturas sin ventana de la oferta (escritorio y móvil), del editor, de la lista de pedidos y del detalle.
+- **No comprobado:** el hosting, pedidos reales y un pedido con upsell enviado a Dropi.
+- **Datos reales:** ninguno.
+- **Siguiente paso:**
+  1. Subir.
+  2. Activarlo en una landing real y hacer un pedido de prueba.
+  3. Bloqueo de pedidos duplicados.
 
 ### Plantilla para la próxima actualización
 

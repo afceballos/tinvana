@@ -66,7 +66,7 @@ final class DropiOrders {
   return [
    'total_order'=>$total/100,
    // Phase B: the kit composition goes in the notes, so the supplier (or the store) packs exactly what the buyer chose.
-   'notes'=>trim($ref.($variant?'. Variante: '.$variant['label']:'').(($kit=Kits::text(json_decode((string)$r['product_data'],true)?:[]))!==''?'. '.$kit:'')),
+   'notes'=>trim($ref.($variant?'. Variante: '.$variant['label']:'').(($kit=Kits::text(json_decode((string)$r['product_data'],true)?:[]))!==''?'. '.$kit:'').(($up=Upsells::text(json_decode((string)$r['product_data'],true)?:[]))!==''?'. '.$up:'')),
    'name'=>$customer['first_name'],'surname'=>$customer['last_name'],
    'dir'=>trim($address['address'].' '.($address['address_details']??'')),
    'country'=>'CO','state'=>$place['state'],'city'=>$place['city'],

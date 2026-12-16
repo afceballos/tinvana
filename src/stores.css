@@ -64,3 +64,5 @@ label.builder-store select,label.order-store select{margin:0;min-height:0;height
 .order-origin-filter{display:inline-flex;flex-wrap:wrap;gap:8px;align-items:center}
 .order-origin.origin-meta{background:#e8f0fe;color:#1a4fb4}.order-origin.origin-google{background:#e6f4ea;color:#1e7a3c}.order-origin.origin-tiktok{background:#f1f1f1;color:#111}.order-origin.origin-other,.order-origin.origin-referral{background:var(--soft)}
 .order-dates .order-origin-filter{align-self:flex-end;margin-left:auto}
+/* One-click upsell accepted on the landing (Upsells). */
+.order-origin.order-upsell-tag{background:#fff4e5;color:#9a4b00}

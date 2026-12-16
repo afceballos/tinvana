@@ -47,7 +47,7 @@ El plan da por hechas cosas que hoy **no existen** en Tinbana (revisado el 2026-
 | 1. Proveedores y tiendas | 🟡 | Dropi hecho y atado a sus campos; Shopify no existe |
 | 2. Venta y confirmación por WhatsApp | 🟢 | ~75 % hecho (sumó link de pago y recordatorio de pago) |
 | 3. Utilidad real | 🟢 | No existe; todo es interno |
-| 4. Formulario con upsells | 🟢 en landings / 🟡 en Shopify | Paquetes por cantidad, «Arma tu kit», píxel y pago en línea hechos; faltan upsell de un clic, duplicados, API de Conversiones y UTM |
+| 4. Formulario con upsells | 🟢 en landings / 🟡 en Shopify | Paquetes por cantidad, «Arma tu kit», píxel, pago en línea, API de Conversiones, UTM y upsell de un clic hechos; falta el bloqueo de duplicados |
 | 5. Investigación de productos | 🟡 | Solo comprando datos a un tercero |
 | 6. Creativos con IA | 🟢 texto / 🟡 imagen / 🔴 video | Ya hay IA para landings |
 | 7. Logística | 🟢 para Dropi / 🟡 para envíos propios | Seguimiento Dropi, avisos al cliente y despacho manual de productos propios |
@@ -148,7 +148,7 @@ Detalle en [WHATSAPP.md](WHATSAPP.md).
 - Paso directo a la confirmación por WhatsApp.
 
 **Falta:**
-- [ ] Upsell de un clic antes de confirmar.
+- [x] Upsell de un clic antes de confirmar (local, 2026-12-16): unidades extra del mismo producto a precio especial. Guía: [UPSELL.md](UPSELL.md). Falta probarlo en el hosting; un producto distinto queda para después.
 - [ ] Bloqueo de pedidos duplicados.
 - [x] Evento de compra a Meta (API de Conversiones), deduplicado con el píxel. Subido el 2026-12-01; falta probarlo con el token real.
 - [ ] Evento de compra a TikTok (Events API).

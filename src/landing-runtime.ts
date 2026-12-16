@@ -6,6 +6,7 @@ import {payOnline,renderPay,followPayment} from './landing-payment';
 import {initKit} from './landing-kit';
 import {couponOff,initCoupon} from './landing-coupon';
 import {attribution,initAttribution} from './landing-attribution';
+import {askUpsell,readUpsell} from './landing-upsell';
 import './landing-form.css';
 
 // Public landing runtime. No animation library: CSS does the motion, the Web Animations API covers the dialogs.
@@ -61,6 +62,8 @@ function closePurchase():Promise<void>{if(!purchase?.open||closing)return Promis
 // After a saved order the form starts clean for the next one: fields enabled and empty, quantity 1 and a new request
 // id (the previous id keeps protecting that order against a double send). The chosen variant stays.
 let leadSaved=false;
+// One-click upsell: asked once per order request (a retry keeps the answer); off if the server says it ended.
+let upsell=preview?null:readUpsell();let upsellChoice:boolean|null=null;
 function newRequestId(){if(crypto.randomUUID)return crypto.randomUUID();const b=crypto.getRandomValues(new Uint8Array(16));b[6]=b[6]&15|64;b[8]=b[8]&63|128;const h=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20);}
 function resetLeadForm(){
  const lead=document.querySelector<HTMLFormElement>('#lead-form');if(!lead||!leadSaved)return;leadSaved=false;
@@ -70,7 +73,7 @@ function resetLeadForm(){
  const send=lead.querySelector<HTMLButtonElement>('button[type=submit]');if(send){send.disabled=false;send.textContent='Enviar solicitud';}payTotals();
  const state=lead.querySelector<HTMLElement>('#lead-status');if(state){state.textContent='';delete state.dataset.state;}
  lead.dispatchEvent(new Event('lead-reset'));for(const name of ['country_code','department_code','city_code'])lead.querySelector('[name='+name+']')?.dispatchEvent(new Event('change'));
- if(keep)pickers.forEach(p=>p.select(keep));submitting=false;setQuantity(1);
+ if(keep)pickers.forEach(p=>p.select(keep));submitting=false;upsellChoice=null;setQuantity(1);
 }
 function openPurchase(button:HTMLElement){if(!purchase||purchase.open)return;resetLeadForm();setQuantity(quantity);trigger=button;overflow=document.body.style.overflow;document.body.style.overflow='hidden';purchase.showModal();trackCheckout(quantity,price);purchase.querySelector<HTMLInputElement>('input[name=first_name]')?.focus();if(!reduced())purchase.animate([{opacity:0,transform:'translateY(24px) scale(.98)'},{opacity:1,transform:'none'}],{duration:320,easing:ease});}
 // Stock: the page starts from the saved copy (data-stock), asks the server right after loading and again when tapping
@@ -122,9 +125,10 @@ initCoupon(form,money,()=>setQuantity(quantity));
 form?.querySelector('[name=city_code]')?.addEventListener('change',quoteShipping);form?.querySelectorAll('[name=payment]').forEach(i=>i.addEventListener('change',()=>{quoteShipping();payTotals();}));payTotals();void followPayment(form,money);form?.querySelector('[name=department_code]')?.addEventListener('change',()=>window.setTimeout(quoteShipping));renderShipping();
 form?.addEventListener('submit',async event=>{
  event.preventDefault();if(submitting||preview)return;if(variantPicker&&!variantPicker.validate())return;setQuantity(quantity);submitting=true;
+ if(upsell&&upsellChoice===null&&quantity+upsell.units<=100)upsellChoice=await askUpsell(upsell,price,money,reduced());
  const status=document.querySelector<HTMLElement>('#lead-status')!;const button=form.querySelector<HTMLButtonElement>('button[type=submit]')!;
  button.disabled=true;button.textContent='Enviando solicitud…';form.setAttribute('aria-busy','true');status.dataset.state='pending';status.textContent='Guardando tu solicitud…';
- try{const payload:Record<string,unknown>=Object.fromEntries(new FormData(form));const origin=attribution();if(origin)payload.attribution=origin;const response=await fetch(form.action,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':String(payload.csrf)},body:JSON.stringify(payload)});const result=await response.json();if(!response.ok){if(result.sold_out){markSoldOut(Boolean(result.unavailable));window.setTimeout(()=>{void closePurchase().then(()=>stockNotice(soldOutTextFor()));},1600);}if(result.sold_out_variant)pickers.forEach(p=>p.setAvailability({[result.sold_out_variant]:false}));throw new Error(result.error||'No se pudo guardar la solicitud.');}if(result.payment?.checkout_url){status.dataset.state='success';status.textContent=result.message;button.textContent='Abriendo Wompi…';location.assign(result.payment.checkout_url);return;}
+ try{const payload:Record<string,unknown>=Object.fromEntries(new FormData(form));const origin=attribution();if(origin)payload.attribution=origin;if(upsellChoice)payload.upsell=true;const response=await fetch(form.action,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':String(payload.csrf)},body:JSON.stringify(payload)});const result=await response.json();if(!response.ok){if(result.upsell_unavailable){upsell=null;upsellChoice=null;}if(result.sold_out){markSoldOut(Boolean(result.unavailable));window.setTimeout(()=>{void closePurchase().then(()=>stockNotice(soldOutTextFor()));},1600);}if(result.sold_out_variant)pickers.forEach(p=>p.setAvailability({[result.sold_out_variant]:false}));throw new Error(result.error||'No se pudo guardar la solicitud.');}if(result.payment?.checkout_url){status.dataset.state='success';status.textContent=result.message;button.textContent='Abriendo Wompi…';location.assign(result.payment.checkout_url);return;}
  leadSaved=true;if(result.purchase)trackPurchase({value:result.purchase.value??null,currency:result.purchase.currency||'COP',quantity:Number(result.purchase.quantity)||quantity,orderNumber:result.order_number||null,eventId:String(payload.idempotency_key||'')});status.dataset.state='success';status.textContent=result.message;button.textContent='Solicitud recibida';form.querySelectorAll<HTMLInputElement|HTMLSelectElement>('input:not([type=hidden]),select').forEach(input=>input.disabled=true);form.dispatchEvent(new Event('lead-saved'));if(purchase?.open){const returnTo=trigger;void closePurchase().then(()=>showLeadSuccess(reduced(),returnTo,result.whatsapp?.link?result.whatsapp:null,result.order_number?{number:result.order_number,url:result.tracking_url||null}:null));}}
  catch(error){status.dataset.state='error';status.textContent=(error as Error).message;button.disabled=false;button.textContent='Reintentar solicitud';submitting=false;}
  finally{form.setAttribute('aria-busy','false');}

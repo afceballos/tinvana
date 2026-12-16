@@ -61,3 +61,5 @@
 .kit-size-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end;margin-bottom:10px;padding:10px;border:1px solid var(--line);border-radius:12px}.kit-size-row>label:first-child{grid-column:1/-1}.kit-size-row>button{grid-column:1/-1;justify-self:end}
 .kit-size-row label{margin:0}.kit-out-toggle{align-self:end}
 
+.builder-upsell{display:grid;gap:10px}
+.builder-upsell-image{width:96px;height:96px;object-fit:cover;border-radius:12px;border:1px solid var(--line)}

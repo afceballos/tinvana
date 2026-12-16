@@ -23,7 +23,7 @@ final class Entitlements {
   'whatsapp'=>'Ventas por WhatsApp con IA',
   'whatsapp_ai'=>'Agente de IA en WhatsApp',
   'payments'=>'Pagos en línea con Wompi',
-  'offers'=>'Ofertas por cantidad y «Arma tu kit»',
+  'offers'=>'Ofertas por cantidad, «Arma tu kit» y upsell de un clic',
   'coupons'=>'Cupones de descuento',
   'meta_capi'=>'API de Conversiones de Meta',
   'white_label'=>'Landings sin «Hecho con Tinbana»',
