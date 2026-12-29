@@ -162,8 +162,8 @@
 .qty-pack.is-top{padding-top:16px}
 @media(max-width:600px){.qty-packs{grid-template-columns:1fr 1fr}.qty-pack-price b{font-size:16px}}
 @media (prefers-reduced-motion:reduce){.qty-pack{transition:none}.qty-pack:hover{transform:none}}
-/* The order form quantity row wraps on narrow screens instead of pushing the stepper out of the dialog. */
-#purchase-dialog .order-quantity{flex-wrap:wrap}#purchase-dialog .order-quantity .quantity-control{flex:1 1 150px;width:auto;min-width:0;max-width:100%}
+/* The order form quantity row wraps on narrow screens instead of pushing the stepper out of the dialog; the stepper keeps the width of its buttons (never stretched, also under 400px). */
+#purchase-dialog .order-quantity{flex-wrap:wrap}#purchase-dialog .order-quantity .quantity-control{flex:0 0 auto;width:auto;min-width:0;max-width:100%;justify-content:flex-start}
 
 /* Phase B: «Arma tu kit». Sizes as cards, pieces with a stepper, a progress bar; colors follow the landing (--primary). */
 body[data-kit] [data-hero-buy] .quantity-control,body[data-kit] #purchase-dialog .order-quantity{display:none}

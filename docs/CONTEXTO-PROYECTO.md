@@ -1629,6 +1629,18 @@ Hitos anteriores agrupados por funcionalidad; no se asignan fechas precisas que 
   2. Activarlo en una landing real y hacer un pedido de prueba.
   3. Bloqueo de pedidos duplicados.
 
+### 2026-12-29 · Control de cantidad del formulario
+- **Pedido del usuario:** el campo de cantidad del formulario de la landing se veía muy alargado hacia la derecha; debía terminar justo en el «+».
+- **Causa:** en el formulario, el control de cantidad tenía `flex:1 1 150px` y se estiraba para llenar la fila (~296 px en escritorio).
+- **Cambio:** `src/landing-form.css`. Ahora el control mide lo de sus botones − / número / + (130 px):
+  - en escritorio queda a la derecha de «¿Cuántas unidades quieres?»;
+  - en móvil queda debajo de la pregunta, alineado a la izquierda.
+- **Comprobado (local, MariaDB aislada):**
+  - Capturas sin ventana antes y después, en escritorio y móvil.
+  - Pasan `builder`, `lead-success` 12, `lead-phone-country` 6, `delivery-ui`, `quantity-offers` 11, `kit-builder` 17 y `upsell` 26.
+- **No comprobado:** el hosting.
+- **Siguiente paso:** subir.
+
 ### Plantilla para la próxima actualización
 
 ```text
