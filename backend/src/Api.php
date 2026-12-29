@@ -18,7 +18,9 @@ final class Api {
    if($path==='/api/auth/verify-email')return AccountRecovery::complete('verify',self::body());
    if($path==='/api/auth/reset-password')return AccountRecovery::complete('reset',self::body());
   }
-  $u=Auth::user();$owner=$u['id'];
+  // Support mode (SupportAccess): leaving it uses the superadmin's own session; inside it, closed routes and an audit trail.
+  if($path==='/api/support/exit'&&$method==='POST')return SupportAccess::stop(Auth::real());
+  $u=Auth::user();$owner=$u['id'];if(isset($u['support']))SupportAccess::guard($u,$path,$method);
   if(str_starts_with($path,'/api/admin/'))return Admin::handle($u,$path,$method);
   if(str_starts_with($path,'/api/whatsapp/'))return WhatsAppApi::handle($owner,$path,$method);
   if($path==='/api/access'&&$method==='GET')return Entitlements::view($owner);

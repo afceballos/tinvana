@@ -9,6 +9,7 @@ import {AgentSettingsForm,type AgentCatalog,type AgentSettings} from './whatsapp
 import {KnowledgeEditor} from './whatsapp/KnowledgeEditor';
 import './whatsapp/agent.css';
 import {AdminBilling} from './AdminBilling';
+import {SupportCard} from './SupportMode';
 import './my-plan.css';
 
 type Rules={features:Record<string,boolean>;limits:Record<string,number|null>};
@@ -24,7 +25,7 @@ const when=(v:string|null)=>v?new Date(v).toLocaleString('es-CO',{dateStyle:'med
 const cash=(n:number|null,currency='COP')=>n===null?'Sin precio':new Intl.NumberFormat('es-CO',{style:'currency',currency,maximumFractionDigits:0}).format(n);
 const periods={free:'Gratis',month:'por mes',year:'por año',once:'pago único'};
 const limitText=(v:number|null|undefined)=>v===null||v===undefined?'Ilimitado':String(v);
-const actions:Record<string,string>={billing_wompi_updated:'Wompi de cobros configurado',billing_wompi_disconnected:'Wompi de cobros desconectado',billing_plan_paid:'Plan pagado con Wompi',billing_plan_ended:'Plan vencido: pasa al plan gratis',account_updated:'Cuenta actualizada',defaults_updated:'Valores globales actualizados',whatsapp_agent_defaults_updated:'Agente de WhatsApp: predeterminados actualizados',whatsapp_agent_prompt_updated:'IA de WhatsApp: instrucciones generales actualizadas',whatsapp_knowledge_created:'IA de WhatsApp: aprendizaje agregado',whatsapp_knowledge_updated:'IA de WhatsApp: aprendizaje editado',whatsapp_knowledge_deleted:'IA de WhatsApp: aprendizaje eliminado',plan_created:'Plan creado',plan_updated:'Plan actualizado',plan_deleted:'Plan eliminado',superadmin_granted:'Superusuario asignado (consola)',superadmin_revoked:'Superusuario retirado (consola)'};
+const actions:Record<string,string>={support_started:'Entró en modo soporte',support_ended:'Salió del modo soporte',support_write:'Cambio en modo soporte',support_notice_on:'Aviso de soporte por correo activado',support_notice_off:'Aviso de soporte por correo apagado',billing_wompi_updated:'Wompi de cobros configurado',billing_wompi_disconnected:'Wompi de cobros desconectado',billing_plan_paid:'Plan pagado con Wompi',billing_plan_ended:'Plan vencido: pasa al plan gratis',account_updated:'Cuenta actualizada',defaults_updated:'Valores globales actualizados',whatsapp_agent_defaults_updated:'Agente de WhatsApp: predeterminados actualizados',whatsapp_agent_prompt_updated:'IA de WhatsApp: instrucciones generales actualizadas',whatsapp_knowledge_created:'IA de WhatsApp: aprendizaje agregado',whatsapp_knowledge_updated:'IA de WhatsApp: aprendizaje editado',whatsapp_knowledge_deleted:'IA de WhatsApp: aprendizaje eliminado',plan_created:'Plan creado',plan_updated:'Plan actualizado',plan_deleted:'Plan eliminado',superadmin_granted:'Superusuario asignado (consola)',superadmin_revoked:'Superusuario retirado (consola)'};
 
 function Card({icon,eyebrow,title,state,children,className=''}:{icon:string;eyebrow:string;title:string;state?:ReactNode;children:ReactNode;className?:string}){
  return <section className={'panel webhook-current admin-card '+className}><div className="webhook-head"><span className="webhook-logo" aria-hidden="true"><Icon name={icon}/></span><div><span className="eyebrow">{eyebrow}</span><h2>{title}</h2></div>{state}</div>{children}</section>;
@@ -111,6 +112,7 @@ export function AdminAccount(){
     {!isSuper&&<button className={suspended?'primary':'secondary danger'} disabled={busy} onClick={()=>{if(suspended||window.confirm('¿Suspender '+u.email+'? Se cerrarán sus sesiones y sus landings quedarán fuera de línea.'))void save({status:suspended?'active':'suspended'},suspended?'Cuenta reactivada.':'Cuenta suspendida.');}}>{suspended?'Reactivar cuenta':'Suspender cuenta'}</button>}
    </Card>
   </div>
+  {!isSuper&&<SupportCard userId={u.id} email={u.email} disabled={suspended?'La cuenta está suspendida: reactívala para entrar en modo soporte.':!u.verified?'La cuenta todavía no verificó su correo.':null}/>}
   <Card icon="check" eyebrow="Excepciones de esta cuenta" title="Funciones y límites">
    <p className="muted">Por defecto la cuenta usa lo de su plan. Cambia solo lo que quieras que sea distinto para esta cuenta.</p>
    <h3>Funciones</h3><FeatureRules catalog={view} value={overrides.features} inherited={base.features} inheritLabel={inheritLabel} onChange={features=>setOverrides({...overrides,features})}/>
@@ -186,6 +188,7 @@ function describe(a:AuditEntry){
  if(d.status){const [, to]=d.status as string[];parts.push(to==='suspended'?'Suspendida':'Reactivada');}
  if('plan_id' in d)parts.push('Plan cambiado');if('plan_expires_at' in d){const [, to]=d.plan_expires_at as (string|null)[];parts.push(to?'Vence el '+to:'Sin vencimiento');}
  if(d.overrides)parts.push('Excepciones de funciones y límites cambiadas');if(d.note)parts.push('Nota interna actualizada');
+ if(typeof d.reason==='string')parts.push('Motivo: '+d.reason);if(typeof d.path==='string')parts.push(String(d.method||'')+' '+d.path+(Array.isArray(d.fields)&&d.fields.length?' ('+(d.fields as string[]).join(', ')+')':''));if(typeof d.minutes==='number'&&a.action==='support_ended')parts.push(d.minutes+' min');if(d.notified===true)parts.push('Cliente avisado por correo');
  if(typeof d.name==='string')parts.push(d.name);if(d.source==='console')parts.push('Desde la consola del servidor');
  return parts.join(' · ')||'Configuración actualizada';
 }

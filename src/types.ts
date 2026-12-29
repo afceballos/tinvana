@@ -1,7 +1,8 @@
 export type Access={plan:{id:string;name:string}|null;features:Record<string,boolean>;limits:Record<string,number|null>;usage:Record<string,number>;unlock?:Record<string,string>};
 // Multi-store: the store the panel works on and the account's stores (Stores.tsx).
 export type StoreSession={current:string;list:{id:string;name:string;primary:boolean}[]};
-export type User={id:string;email:string;role:string;first_name?:string;last_name?:string;avatar?:string|null;access?:Access;tour_seen?:boolean;stores?:StoreSession};
+export type SupportSession={admin_email:string;reason:string;started_at:string;expires_at:string};
+export type User={support?:SupportSession;id:string;email:string;role:string;first_name?:string;last_name?:string;avatar?:string|null;access?:Access;tour_seen?:boolean;stores?:StoreSession};
 export type Integration={id:string;name:string;configured:boolean};
 export type ProductVariant={id:string;label:string;options:{name:string;value:string}[];sku:string|null;price:number|null;suggestedPrice:number|null;stock:number|null;image:string|null};
 export type Product={source?:'dropi'|'own';cost?:number|null;id:string;name:string;description:string;price:number|null;priceMax?:number|null;suggestedPrice:number|null;variants?:ProductVariant[];sku:string|null;images:string[];categories:{id:string|null;name:string|null}[];stock:number|null;unavailable?:boolean;warehouses:{name:string|null;city:string|null;stock:number|null}[];supplier:string|null;type?:string|null;supplierStatus?:string|null;attributes:unknown[];variations:unknown[];selectedId?:string|null};

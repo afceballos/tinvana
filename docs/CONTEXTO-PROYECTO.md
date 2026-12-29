@@ -368,6 +368,7 @@ Estado al cerrar las pruebas de pedidos: fixtures eliminados y servicios de prue
 | Pedidos y correcciones | [ORDERS.md](ORDERS.md) |
 | Ofertas y variantes | [PRODUCT-OFFERS.md](PRODUCT-OFFERS.md) |
 | Upsell de un clic | [UPSELL.md](UPSELL.md) |
+| Modo soporte del superadmin | [MODO-SOPORTE.md](MODO-SOPORTE.md) |
 | Cupones de descuento | [COUPONS.md](COUPONS.md) |
 | Logo y marca de la tienda; deshacer en el editor | Bitácora 2026-12-01 en este documento |
 | API de Conversiones de Meta | [META-CAPI.md](META-CAPI.md) |
@@ -1640,6 +1641,34 @@ Hitos anteriores agrupados por funcionalidad; no se asignan fechas precisas que 
   - Pasan `builder`, `lead-success` 12, `lead-phone-country` 6, `delivery-ui`, `quantity-offers` 11, `kit-builder` 17 y `upsell` 26.
 - **No comprobado:** el hosting.
 - **Siguiente paso:** subir.
+
+### 2026-12-29 · Modo soporte del superadmin
+- **Pedido del usuario:** que el superadmin pueda revisar las cuentas para darles soporte: ver los productos y hacer cambios, sin mostrar sus claves.
+- **Decisiones del usuario:**
+  - se puede editar desde el principio;
+  - el aviso por correo al cliente queda hecho pero apagado, y se activa con un clic.
+- **Cambio:**
+  - En la ficha de la cuenta hay una tarjeta «Soporte». Se escribe el motivo y se toca «Entrar como soporte»; el panel pasa a la cuenta del cliente, con una barra fija y el botón «Salir del modo soporte».
+  - Se bloquean (403) las conexiones y claves (Dropi, GHL, Wompi, WhatsApp, IA, token de la API de Conversiones), la contraseña, el perfil y el pago del plan.
+  - Cada cambio queda en `admin_audit` con la ruta y los nombres de los campos, sin los valores.
+  - La sesión de soporte dura 60 minutos. El panel de superadmin se cierra mientras dura.
+  - El interruptor del correo de aviso aplica a todas las cuentas y está apagado.
+  - **Código:**
+    - `SupportAccess.php` (nuevo);
+    - `Auth::user()` ahora devuelve la cuenta en soporte y `Auth::real()` a la persona que inició sesión;
+    - los medios privados se sirven según la cuenta activa;
+    - `src/SupportMode.tsx` (nuevo).
+  - **Migraciones:** ninguna.
+  - **Guía:** [MODO-SOPORTE.md](MODO-SOPORTE.md). También se actualizó `ADMIN.md`.
+- **Comprobado (local, MariaDB aislada):**
+  - `support` 35 (nueva). Incluye el navegador sin ventana.
+  - `admin` 39.
+  - Batería completa: pasan `npm test` 108, `php run` 110, `orders` 37, `stores` 47, `plans` 20, `billing` 28, `upsell` 26 y el resto.
+  - Siguen fallando las mismas suites que ya fallaban antes: `builder-http`, `gallery`, `visual`, `geography`, `header` y `brand`.
+  - En local no hay servicio de correo, así que no se envió ningún correo.
+- **No comprobado:** el hosting y el correo de aviso real.
+- **Pendiente legal:** que los términos digan que soporte puede entrar a la cuenta.
+- **Siguiente paso:** subir y probarlo en el hosting con una cuenta de prueba.
 
 ### Plantilla para la próxima actualización
 

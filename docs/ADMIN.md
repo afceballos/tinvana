@@ -66,6 +66,10 @@ Todo se valida en el servidor; el panel solo oculta lo que el servidor rechazar�
   - un enlace directo a un módulo desactivado muestra un aviso con el plan actual;
   - la sesión incluye `user.access` (plan, funciones, límites y uso) y se refresca como máximo una vez por minuto al navegar (`GET /api/access`).
 
+## Modo soporte
+
+El superadmin puede entrar a una cuenta para ayudarla y editarla, sin ver sus conexiones ni sus claves. Hay un registro de cada cambio y un aviso por correo opcional, apagado por defecto. Guía: [MODO-SOPORTE.md](MODO-SOPORTE.md).
+
 ## Suspensión
 
 `users.status='suspended'`:

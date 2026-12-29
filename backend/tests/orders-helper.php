@@ -84,3 +84,5 @@ if(($argv[1]??'')==='billing-work')echo Support::json(\App\Billing::work(50));
 if(($argv[1]??'')==='billing-notes')echo Support::json(Database::all("SELECT title FROM notifications WHERE user_id=? AND kind='plan' ORDER BY created_at",[$fixture['owner']]));
 // One-click upsell: the notes Tinbana would send to Dropi for an order (nothing is sent).
 if(($argv[1]??'')==='dropi-notes'){$r=Database::one('SELECT * FROM orders WHERE id=? AND user_id=?',[$argv[2]??'',$fixture['owner']]);$r['shipping_price']??='0.00';echo App\DropiOrders::payload($r,App\ProductOffers::forOrder($r))['notes'];}
+// Support mode: every local test session in support mode expires now (the 60-minute limit without waiting).
+if(($argv[1]??'')==='support-expire'){$n=0;foreach(glob(dirname(__DIR__).'/storage/sessions/sess_*')?:[] as $file){$s=(string)file_get_contents($file);if(!str_contains($s,'"target_id"'))continue;file_put_contents($file,preg_replace('/("expires_at";i:)\d+/','${1}'.(time()-5),$s));$n++;}echo $n;}

@@ -17,6 +17,9 @@ final class Admin {
   // Tinbana's Wompi account for plan billing (secrets encrypted; never returned).
   if($path==='/api/admin/billing'){if($method==='GET')return Billing::adminView();if($method==='PUT'){$b=Api::body();$r=Billing::save($b);self::log($actor,null,($b['remove']??false)===true?'billing_wompi_disconnected':'billing_wompi_updated',['environment'=>$r['wompi']['environment']]);return $r;}}
   if($path==='/api/admin/users'&&$method==='GET')return self::users($_GET);
+  // Support mode: open a customer account to help it (SupportAccess); the notice email switch starts off.
+  if(preg_match('~^/api/admin/users/([^/]+)/support$~',$path,$m)&&$method==='POST'){Auth::limit('support-start:'.$actor['id'],30,600);return SupportAccess::start($actor,$m[1],Api::body());}
+  if($path==='/api/admin/support'){if($method==='GET')return SupportAccess::settings();if($method==='PUT')return SupportAccess::saveSettings($actor,Api::body());}
   if(preg_match('~^/api/admin/users/([^/]+)$~',$path,$m)){
    if($method==='GET')return self::user($m[1]);
    if($method==='PUT')return self::updateUser($actor,$m[1],Api::body());

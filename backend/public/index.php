@@ -77,7 +77,7 @@ try {
   if(!in_array($method,['GET','HEAD'],true)||!Support::isUuid($m[1]))throw new HttpError(404,'Imagen no encontrada.');
   $asset=Database::one('SELECT * FROM media_assets WHERE id=?',[$m[1]]);
   if(!$asset)throw new HttpError(404,'Imagen no encontrada.');
-  $owner=false;if(isset($_SESSION['user_id'])&&$_SESSION['user_id']===$asset['user_id']){try{$owner=Auth::user()['id']===$asset['user_id'];}catch(HttpError $e){if($e->status!==401)throw $e;}}
+  $owner=false;if(isset($_SESSION['user_id'])){try{$owner=Auth::user()['id']===$asset['user_id'];}catch(HttpError $e){if($e->status!==401)throw $e;}}
   $published=Media::isPublished($asset,$path);
   if(!$owner&&!$published){$expires=(string)($_GET['expires']??'');$signature=(string)($_GET['signature']??'');$preview=(string)($_GET['landing']??$asset['landing_page_id']??'');$key=base64_decode(Support::env('TOKEN_ENCRYPTION_KEY'),true);
    if(!$key||!Support::isUuid($preview)||!ctype_digit($expires)||(int)$expires<time()||(int)$expires>time()+900||!hash_equals(hash_hmac('sha256',$preview.':'.$expires,$key),$signature)||!Database::one('SELECT id FROM landing_pages WHERE id=? AND user_id=?',[$preview,$asset['user_id']]))throw new HttpError(404,'Imagen no encontrada.');
